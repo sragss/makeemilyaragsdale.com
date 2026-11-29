@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { ScrollStackPanels } from "@/components/scroll-stage";
+import { ScrollPanelImage, ScrollStackPanels } from "@/components/scroll-stage";
 
 type Look = {
   day: string;
@@ -59,22 +58,22 @@ export function AttireScroll() {
   return (
     <ScrollStackPanels className="relative -mt-10 w-full">
       {LOOKS.map((look, i) => (
-        <AttirePanel key={look.title} look={look} priority={i === 0} />
+        <AttirePanel key={look.title} look={look} preload={i === 0} />
       ))}
     </ScrollStackPanels>
   );
 }
 
-function AttirePanel({ look, priority }: { look: Look; priority?: boolean }) {
+function AttirePanel({ look, preload }: { look: Look; preload?: boolean }) {
   const imageCard = (
     <div className="relative h-[55vh] w-full overflow-hidden md:h-full">
-      <Image
+      <ScrollPanelImage
         src={look.image}
         alt={look.alt}
         fill
         className="object-cover"
         sizes="(min-width: 768px) 60vw, 100vw"
-        priority={priority}
+        preload={preload}
       />
     </div>
   );

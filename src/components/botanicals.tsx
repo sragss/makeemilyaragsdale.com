@@ -210,6 +210,10 @@ export function BotanicalConfetti({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onCompleteRef.current?.();
+      return;
+    }
 
     particlesRef.current = [];
     startRef.current = 0;
@@ -299,7 +303,7 @@ export function BotanicalConfetti({
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(frameRef.current);
     };
-  }, [duration]);
+  }, [colors, duration]);
 
   return (
     <canvas

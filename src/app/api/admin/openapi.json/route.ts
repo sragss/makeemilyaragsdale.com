@@ -6,7 +6,7 @@ const spec = {
     title: "MakeEmilyARagsdale Admin API",
     version: "1.0.0",
     description:
-      "Manage wedding RSVPs, guests, hotel bookings, and RSVP activity. Auth: Bearer token using ADMIN_PASSWORD.",
+      "Manage wedding RSVPs, guests, hotel bookings, and RSVP activity. Auth: Bearer token using ADMIN_API_TOKEN.",
   },
   servers: [
     { url: "https://makeemilyaragsdale.com", description: "Production" },
@@ -18,7 +18,7 @@ const spec = {
       bearerAuth: {
         type: "http",
         scheme: "bearer",
-        description: "Use the ADMIN_PASSWORD as the bearer token",
+        description: "Use the ADMIN_API_TOKEN as the bearer token",
       },
     },
     schemas: {

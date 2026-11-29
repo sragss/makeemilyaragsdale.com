@@ -57,11 +57,7 @@ export const UpdateRsvpRequest = z.object({
   notes: z.string().nullable().optional(),
 });
 
-export const UpdateGuestRequest = z.object({
-  action: z.literal("update_guest"),
-  guestId: z.string().uuid().optional(),
-  inviteId: z.string().uuid().optional(),
-  guestName: z.string().optional(),
+export const UpdateGuestFields = z.object({
   name: z.string().optional(),
   attendingFriday: z.boolean().nullable().optional(),
   attendingSaturday: z.boolean().nullable().optional(),
@@ -70,6 +66,13 @@ export const UpdateGuestRequest = z.object({
   mainCoursePreference: z.string().nullable().optional(),
   dietaryRestrictions: z.string().nullable().optional(),
   plusOneName: z.string().nullable().optional(),
+});
+
+export const UpdateGuestRequest = UpdateGuestFields.extend({
+  action: z.literal("update_guest"),
+  guestId: z.string().uuid().optional(),
+  inviteId: z.string().uuid().optional(),
+  guestName: z.string().optional(),
 });
 
 export const UpdateHotelRequest = z.object({

@@ -1,33 +1,23 @@
 "use server";
 
-import { randomUUID } from "crypto";
-import { getDb } from "@/db";
-import { invites, guests } from "@/db/schema";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/admin-session";
+import { createRsvpGroup } from "@/lib/rsvp-store";
 
-export async function createRsvp(data: {
-  guestNames: string[];
-  address: string | null;
-  notes: string | null;
-}) {
-  const db = getDb();
+const createSchema = z.object({
+  guestNames: z.array(z.string().trim().min(1)).min(1),
+  address: z.string().nullable(),
+  notes: z.string().nullable(),
+});
 
-  const [inserted] = await db
-    .insert(invites)
-    .values({
-      internalKey: `ADMIN-${randomUUID()}`,
-      maxGuests: data.guestNames.length,
-      address: data.address,
-      notes: data.notes,
-    })
-    .returning();
-
-  await db.insert(guests).values(
-    data.guestNames.map((name, i) => ({
-      inviteId: inserted.id,
-      name,
-      isPrimary: i === 0,
-    }))
-  );
-
-  return { id: inserted.id };
+export async function createRsvp(input: z.infer<typeof createSchema>) {
+  await requireAdmin();
+  const { guestNames, address, notes } = createSchema.parse(input);
+  const id = await createRsvpGroup({
+    source: "ADMIN",
+    guestRows: guestNames.map((name) => ({ name })),
+    address,
+    notes,
+  });
+  return { id };
 }

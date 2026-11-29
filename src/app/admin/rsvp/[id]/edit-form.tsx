@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { updateGuest, updateHotelBooking, updateRsvp } from "./actions";
+import { saveRsvp } from "./actions";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
 interface GuestData {
@@ -67,33 +68,30 @@ export function EditForm({ invite }: { invite: RsvpData }) {
   async function handleSave() {
     setSaving(true);
 
-    await updateRsvp(invite.id, {
-      maxGuests: inviteForm.maxGuests,
-      notes: inviteForm.notes || null,
-      address: inviteForm.address || null,
-    });
-
-    for (const g of guestForms) {
-      await updateGuest(g.id, {
-        name: g.name,
-        attendingFriday: g.attendingFriday,
-        attendingSaturday: g.attendingSaturday,
-        email: g.email || null,
-        phone: g.phone || null,
-        mainCoursePreference: g.mainCoursePreference || null,
-        dietaryRestrictions: g.dietaryRestrictions || null,
-        plusOneName: g.plusOneName || null,
+    try {
+      await saveRsvp({
+        id: invite.id,
+        invite: {
+          ...inviteForm,
+          notes: inviteForm.notes || null,
+          address: inviteForm.address || null,
+        },
+        guestRows: guestForms.map((guest) => ({
+          ...guest,
+          email: guest.email || null,
+          phone: guest.phone || null,
+          mainCoursePreference: guest.mainCoursePreference || null,
+          dietaryRestrictions: guest.dietaryRestrictions || null,
+          plusOneName: guest.plusOneName || null,
+        })),
+        hotel: { ...hotelForm, bookingValue: hotelForm.bookingValue || null },
       });
+      router.refresh();
+    } catch {
+      toast.error("Could not save RSVP. Please try again.");
+    } finally {
+      setSaving(false);
     }
-
-    await updateHotelBooking(invite.id, {
-      willBook: hotelForm.willBook,
-      bookingComplete: hotelForm.bookingComplete,
-      bookingValue: hotelForm.bookingValue || null,
-    });
-
-    setSaving(false);
-    router.refresh();
   }
 
   return (

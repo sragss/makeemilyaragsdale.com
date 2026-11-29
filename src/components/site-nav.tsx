@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { SamAndEmilyLogo } from "@/components/logos";
@@ -38,23 +38,42 @@ function isActive(pathname: string, tab: Tab) {
 export function SiteNav() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
 
+    const desktop = window.matchMedia("(min-width: 840px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
     const originalOverflow = document.body.style.overflow;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMobileMenuOpen(false);
+        menuButton.current?.focus();
+      }
+      if (event.key !== "Tab") return;
+      const first = menuButton.current;
+      const last = menuPanel.current?.querySelector<HTMLAnchorElement>("li:last-child a");
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
       }
     };
 
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", closeOnDesktop);
 
     return () => {
       document.body.style.overflow = originalOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", closeOnDesktop);
     };
   }, [mobileMenuOpen]);
 
@@ -72,7 +91,7 @@ export function SiteNav() {
           <SamAndEmilyLogo className="h-8 w-auto text-garden-cream md:h-7" />
         </Link>
 
-        <nav className="relative hidden flex-1 justify-end overflow-x-auto scrollbar-none md:flex">
+        <nav className="relative hidden flex-1 justify-end overflow-x-auto scrollbar-none min-[840px]:flex">
           <ul className="flex h-full items-stretch whitespace-nowrap">
             {TABS.map((tab) => {
               const active = isActive(pathname, tab);
@@ -109,7 +128,7 @@ export function SiteNav() {
                       {inner}
                     </a>
                   ) : (
-                    <Link href={tab.href} className={className}>
+                    <Link href={tab.href} className={className} aria-current={active ? "page" : undefined} prefetch={tab.href === "/faq" ? false : undefined}>
                       {inner}
                     </Link>
                   )}
@@ -120,12 +139,13 @@ export function SiteNav() {
         </nav>
 
         <button
+          ref={menuButton}
           type="button"
           aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
           aria-controls="mobile-site-nav"
           aria-expanded={mobileMenuOpen}
           onClick={() => setMobileMenuOpen((open) => !open)}
-          className="ml-auto inline-flex h-12 w-12 items-center justify-center text-garden-cream transition-colors hover:text-garden-cream/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-garden-green md:hidden"
+          className="ml-auto inline-flex h-12 w-12 items-center justify-center text-garden-cream transition-colors hover:text-garden-cream/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-garden-green min-[840px]:hidden"
         >
           {mobileMenuOpen ? (
             <X aria-hidden className="h-5 w-5" strokeWidth={1.7} />
@@ -139,7 +159,8 @@ export function SiteNav() {
         {mobileMenuOpen && (
           <motion.div
             id="mobile-site-nav"
-            className="fixed inset-x-0 bottom-0 top-10 z-40 overflow-y-auto border-t border-garden-cream/15 bg-[#888834] shadow-[0_30px_80px_rgba(28,17,9,0.18)] md:hidden"
+            ref={menuPanel}
+            className="fixed inset-x-0 bottom-0 top-10 z-40 overflow-y-auto border-t border-garden-cream/15 bg-[#888834] shadow-[0_30px_80px_rgba(28,17,9,0.18)] min-[840px]:hidden"
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -176,6 +197,8 @@ export function SiteNav() {
                       ) : (
                         <Link
                           href={tab.href}
+                          aria-current={active ? "page" : undefined}
+                          prefetch={tab.href === "/faq" ? false : undefined}
                           onClick={() => setMobileMenuOpen(false)}
                           className={className}
                         >

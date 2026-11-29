@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useChat } from "@ai-sdk/react";
@@ -8,7 +9,6 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import {
   Message,
   MessageContent,
-  MessageResponse,
 } from "@/components/ai-elements/message";
 import {
   PromptInput,
@@ -25,6 +25,10 @@ import {
 } from "@/components/ai-elements/sources";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { cn } from "@/lib/utils";
+
+const MessageResponse = dynamic(() =>
+  import("@/components/ai-elements/message-response").then((mod) => mod.MessageResponse)
+);
 
 type SourcePart = Extract<
   UIMessage["parts"][number],
@@ -88,6 +92,9 @@ export function FAQChat() {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) => ({
+          body: { ...body, id, trigger, messageId, messages: messages.slice(-32) },
+        }),
       }),
     []
   );
@@ -111,7 +118,7 @@ export function FAQChat() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
       block: "end",
     });
   }, [messages, status]);
@@ -145,7 +152,8 @@ export function FAQChat() {
               ? "min-h-20 px-6 pt-6 text-[22px] md:text-[22px]"
               : "min-h-14 px-5 pt-4 text-[18px] md:text-[18px]"
           )}
-          disabled={status !== "ready"}
+          aria-label="Question for Poncho"
+          disabled={isBusy}
           placeholder={
             variant === "floating"
               ? "Have a question? Ask Poncho!"
@@ -166,7 +174,6 @@ export function FAQChat() {
             "rounded-2xl bg-[#ada736] text-garden-cream shadow-[0_10px_22px_rgba(28,17,9,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#e2d649] hover:shadow-[0_14px_28px_rgba(28,17,9,0.2)] active:translate-y-0 active:scale-95 active:bg-[#e2d649] disabled:opacity-45 [&_svg]:transition-transform hover:[&_svg]:-translate-y-0.5",
             variant === "floating" ? "size-12" : "size-10"
           )}
-          disabled={status === "error"}
           onStop={stop}
           status={status}
         />

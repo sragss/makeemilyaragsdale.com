@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckIcon, PlusIcon, XIcon } from "lucide-react";
@@ -20,6 +20,8 @@ interface GuestFormData {
   mainCoursePreference: string;
   dietaryRestrictions: string;
 }
+
+const HOTEL_CONFETTI_COLORS = ["#d2cf53"] as const;
 
 const RSVP_STEPS = [
   { id: "details", label: "Details", eyebrow: "", title: "", subtitle: "" },
@@ -69,6 +71,11 @@ function createGuest(index: number): GuestFormData {
 export function RsvpFlow() {
   const [step, setStep] = useState<"form" | "done">("form");
   const [completedAttending, setCompletedAttending] = useState(false);
+  const confirmationRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (step === "done") confirmationRef.current?.focus();
+  }, [step]);
 
   if (step === "done") {
     return (
@@ -86,16 +93,16 @@ export function RsvpFlow() {
                 <p className="font-edict text-[11px] uppercase tracking-[0.38em] text-garden-cream/70 sm:text-[10px] sm:tracking-[0.45em]">
                   Reply received
                 </p>
-                <h2 className="mt-4 font-eros text-[3.35rem] font-normal uppercase leading-none text-garden-cream sm:text-6xl">
+                <h2 ref={confirmationRef} tabIndex={-1} className="mt-4 outline-none font-eros text-[3.35rem] font-normal uppercase leading-none text-garden-cream sm:text-6xl">
                   See you there
                 </h2>
                 <p className="mx-auto mt-6 max-w-sm font-serif text-xl italic leading-snug text-garden-cream/88 sm:text-lg">
-                  We can't wait to celebrate with you in San Miguel.
+                  We can&apos;t wait to celebrate with you in San Miguel.
                 </p>
               </>
             ) : (
-              <h2 className="font-eros text-[3.35rem] font-normal uppercase leading-none text-garden-cream sm:text-6xl">
-                You'll be missed
+              <h2 ref={confirmationRef} tabIndex={-1} className="outline-none font-eros text-[3.35rem] font-normal uppercase leading-none text-garden-cream sm:text-6xl">
+                You&apos;ll be missed
               </h2>
             )}
           </motion.div>
@@ -124,6 +131,7 @@ function RsvpForm({ onComplete }: { onComplete: (attending: boolean) => void }) 
   const [attendingSaturday, setAttendingSaturday] = useState(true);
   const [hotelWillBook, setHotelWillBook] = useState<boolean | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const submissionId = useRef<string>(null);
   const [submitError, setSubmitError] = useState("");
   const [showHotelConfetti, setShowHotelConfetti] = useState(false);
 
@@ -236,7 +244,9 @@ function RsvpForm({ onComplete }: { onComplete: (attending: boolean) => void }) 
         dietaryRestrictions: guest.dietaryRestrictions,
       }));
 
+      submissionId.current ??= crypto.randomUUID();
       await submitRsvp({
+        submissionId: submissionId.current,
         guests,
         hotelWillBook:
           acceptedGuests.length > 0 ? hotelWillBook : undefined,
@@ -254,7 +264,7 @@ function RsvpForm({ onComplete }: { onComplete: (attending: boolean) => void }) 
       {showHotelConfetti && (
         <BotanicalConfetti
           duration={3500}
-          colors={["#d2cf53"]}
+          colors={HOTEL_CONFETTI_COLORS}
           onComplete={() => setShowHotelConfetti(false)}
         />
       )}
@@ -361,7 +371,7 @@ function RsvpForm({ onComplete }: { onComplete: (attending: boolean) => void }) 
           </motion.div>
 
           {submitError && (
-            <p className="text-center font-serif text-sm italic text-[#ffe0d6]">
+            <p role="alert" className="text-center font-serif text-sm italic text-[#ffe0d6]">
               {submitError}
             </p>
           )}
@@ -462,12 +472,20 @@ function StepPanel({
   direction: number;
   children: React.ReactNode;
 }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (step !== "details") {
+      sectionRef.current?.querySelector("h3")?.focus();
+    }
+  }, [step]);
+
   const stepDetails = RSVP_STEPS.find((item) => item.id === step);
 
   if (!stepDetails) return null;
 
   return (
     <motion.section
+      ref={sectionRef}
       custom={direction}
       variants={panelVariants}
       initial="initial"
@@ -782,7 +800,7 @@ function SectionHeading({
           {eyebrow}
         </p>
       ) : null}
-      <h3 className="font-eros text-[3.25rem] font-normal uppercase leading-none text-garden-cream sm:text-[4rem]">
+      <h3 tabIndex={-1} className="outline-none font-eros text-[3.25rem] font-normal uppercase leading-none text-garden-cream sm:text-[4rem]">
         {title}
       </h3>
       {subtitle ? (

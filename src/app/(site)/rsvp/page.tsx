@@ -22,7 +22,6 @@ export default function RsvpPage() {
           src="/images/Home.png"
           alt=""
           fill
-          priority
           sizes="100vw"
           className="object-cover object-[50%_35%] opacity-35 saturate-[0.9]"
         />

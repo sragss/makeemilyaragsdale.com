@@ -1,84 +1,41 @@
 "use server";
 
-import { randomUUID } from "crypto";
-import { getDb } from "@/db";
-import { guests, hotelBookings, invites } from "@/db/schema";
+import { z } from "zod";
 import { EMAIL_REGEX } from "@/lib/constants";
+import { createRsvpGroup } from "@/lib/rsvp-store";
 
-interface GuestSubmission {
-  name: string;
-  attendingFriday: boolean;
-  attendingSaturday: boolean;
-  email: string;
-  phone: string;
-  mainCoursePreference: string;
-  dietaryRestrictions: string;
-}
+const rsvpSchema = z.object({
+  submissionId: z.uuidv4(),
+  guests: z.array(z.object({
+    name: z.string().trim().min(1).max(300),
+    attendingFriday: z.boolean(),
+    attendingSaturday: z.boolean(),
+    email: z.string().trim().max(320).refine((value) => !value || EMAIL_REGEX.test(value)),
+    phone: z.string().trim().max(100),
+    mainCoursePreference: z.string().trim().max(100),
+    dietaryRestrictions: z.string().trim().max(2000),
+  }).refine((guest) =>
+    !(guest.attendingFriday || guest.attendingSaturday) || Boolean(guest.mainCoursePreference)
+  )).min(1).max(100),
+  hotelWillBook: z.boolean().optional(),
+});
 
-interface RsvpSubmission {
-  guests: GuestSubmission[];
-  hotelWillBook?: boolean;
-  hotelAcknowledged?: boolean;
-}
-
-export async function submitRsvp(data: RsvpSubmission) {
-  const db = getDb();
-  const submittedGuests = data.guests
-    .map((guest) => ({
+export async function submitRsvp(input: z.infer<typeof rsvpSchema>) {
+  const { submissionId, guests, hotelWillBook } = rsvpSchema.parse(input);
+  const inviteId = await createRsvpGroup({
+    id: submissionId,
+    source: "RSVP",
+    guestRows: guests.map((guest) => ({
       ...guest,
-      name: guest.name.trim(),
-      email: guest.email.trim(),
-      phone: guest.phone.trim(),
-      mainCoursePreference: guest.mainCoursePreference.trim(),
-      dietaryRestrictions: guest.dietaryRestrictions.trim(),
-    }))
-    .filter((guest) => guest.name.length > 0);
-
-  if (submittedGuests.length === 0) {
-    throw new Error("At least one guest name is required");
-  }
-
-  for (const guest of submittedGuests) {
-    if (guest.email && !EMAIL_REGEX.test(guest.email)) {
-      throw new Error(`Invalid email: ${guest.email}`);
-    }
-    if (
-      (guest.attendingFriday || guest.attendingSaturday) &&
-      !guest.mainCoursePreference
-    ) {
-      throw new Error(`Main course preference is required for ${guest.name}`);
-    }
-  }
-
-  const [invite] = await db
-    .insert(invites)
-    .values({
-      internalKey: `RSVP-${randomUUID()}`,
-      maxGuests: submittedGuests.length,
-    })
-    .returning();
-
-  await db.insert(guests).values(
-    submittedGuests.map((guest, index) => ({
-      inviteId: invite.id,
-      name: guest.name,
-      isPrimary: index === 0,
-      attendingFriday: guest.attendingFriday,
-      attendingSaturday: guest.attendingSaturday,
       email: guest.email || null,
       phone: guest.phone || null,
       mainCoursePreference: guest.mainCoursePreference || null,
       dietaryRestrictions: guest.dietaryRestrictions || null,
-    }))
-  );
-
-  if (data.hotelWillBook !== undefined) {
-    await db.insert(hotelBookings).values({
-      inviteId: invite.id,
-      willBook: data.hotelWillBook,
-      acknowledgedPolicy: data.hotelAcknowledged ?? false,
-    });
-  }
-
-  return { success: true, inviteId: invite.id };
+    })),
+    hotel: guests.some((guest) => guest.attendingFriday || guest.attendingSaturday) &&
+      hotelWillBook !== undefined
+      ? { willBook: hotelWillBook }
+      : undefined,
+  });
+  return { success: true, inviteId };
 }

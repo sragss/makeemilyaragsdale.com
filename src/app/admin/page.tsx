@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/db";
-import { addressSubmissions, followUps } from "@/db/schema";
-import { asc, desc } from "drizzle-orm";
+import { addressSubmissions, followUps, invites } from "@/db/schema";
+import { asc, desc, eq } from "drizzle-orm";
 import { Separator } from "@/components/ui/separator";
 import {
   expandHousehold,
@@ -9,7 +9,7 @@ import {
   householdHasRsvped,
 } from "@/lib/guest-matching";
 import { formatDisplayName } from "@/lib/format-name";
-import { isAdminAuthenticated } from "./actions";
+import { isAdminAuthenticated } from "@/lib/admin-session";
 import { LoginForm } from "./login-form";
 import { CreateRsvpForm } from "./create-rsvp";
 import { AdminViews } from "./admin-views";
@@ -52,26 +52,19 @@ export default async function AdminPage() {
 
   const db = getDb();
 
-  const allInvitesRaw = await db.query.invites.findMany({
-    with: {
-      guests: true,
-      hotelBookings: true,
-    },
-    orderBy: (invites, { desc }) => [desc(invites.createdAt)],
-  });
-
-  const allInvites = allInvitesRaw.filter((i) => !i.deleted);
-
-  const addresses = await db
-    .select()
-    .from(addressSubmissions)
-    .orderBy(desc(addressSubmissions.createdAt));
+  const [allInvites, addresses, followUpRows] = await Promise.all([
+    db.query.invites.findMany({
+      where: eq(invites.deleted, false),
+      with: {
+        guests: true,
+        hotelBookings: true,
+      },
+      orderBy: (invites, { desc }) => [desc(invites.createdAt)],
+    }),
+    db.select().from(addressSubmissions).orderBy(desc(addressSubmissions.createdAt)),
+    db.select().from(followUps).orderBy(asc(followUps.resolved), desc(followUps.createdAt)),
+  ]);
   const addressCount = addresses.length;
-
-  const followUpRows = await db
-    .select()
-    .from(followUps)
-    .orderBy(asc(followUps.resolved), desc(followUps.createdAt));
 
   // Households that gave a mailing address but have no RSVP yet.
   const rsvpedPeople = guestNamesToPeople(

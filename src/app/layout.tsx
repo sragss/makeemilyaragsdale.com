@@ -12,22 +12,26 @@ const geistSans = Geist({
 });
 
 const geistMono = Geist_Mono({
+  preload: false,
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 const cormorant = Cormorant_Garamond({
+  preload: false,
   variable: "--font-serif",
   subsets: ["latin"],
   weight: ["300", "400", "500", "600", "700"],
 });
 
 const inter = Inter({
+  preload: false,
   variable: "--font-inter",
   subsets: ["latin"],
 });
 
 const eros = localFont({
+  preload: false,
   src: "../../public/Fonts/VJ-TYPE-EROS_trial/Eros-Regular_TRIAL.otf",
   variable: "--font-eros-src",
   display: "swap",

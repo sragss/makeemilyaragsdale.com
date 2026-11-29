@@ -8,7 +8,7 @@ export default function Home() {
         src="/images/Home.png"
         alt="Emily & Sam — San Miguel de Allende"
         fill
-        priority
+        preload
         sizes="100vw"
         className="object-cover"
       />

@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { ScrollPanelImage } from "@/components/scroll-stage";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 const SLIDES = [
   "/images/Belmond 1 upscale.jpg",
@@ -17,6 +17,9 @@ const AUTO_MS = 8000;
 
 export function BelmondCarousel() {
   const [index, setIndex] = useState(0);
+  const carousel = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  const reduceMotion = useReducedMotion();
   const touchStartX = useRef<number | null>(null);
 
   const go = (next: number) => {
@@ -37,14 +40,26 @@ export function BelmondCarousel() {
   };
 
   useEffect(() => {
+    const element = carousel.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.intersectionRatio >= 0.25);
+    }, { threshold: 0.25 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!inView || reduceMotion) return;
     const id = window.setInterval(() => {
       setIndex((i) => (i + 1) % SLIDES.length);
     }, AUTO_MS);
     return () => window.clearInterval(id);
-  }, [index]);
+  }, [index, inView, reduceMotion]);
 
   return (
     <section
+      ref={carousel}
       className="relative h-full w-full overflow-hidden bg-[#1c1109]"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -56,14 +71,13 @@ export function BelmondCarousel() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.9, ease: "easeInOut" }}
+            transition={{ duration: reduceMotion ? 0 : 0.9, ease: "easeInOut" }}
             className="absolute inset-0"
           >
-            <Image
+            <ScrollPanelImage
               src={SLIDES[index]}
               alt={`Belmond Casa de Sierra Nevada — view ${index + 1}`}
               fill
-              priority={index === 0}
               sizes="100vw"
               className={`object-cover ${
                 index === 0

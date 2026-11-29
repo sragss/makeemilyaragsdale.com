@@ -1,32 +1,32 @@
 "use server";
 
 import { cookies } from "next/headers";
-
-const COOKIE_NAME = "admin_auth";
+import { ADMIN_COOKIE, getAdminSessionSecret } from "@/lib/admin-session";
+import {
+  ADMIN_SESSION_SECONDS,
+  createAdminSession,
+  credentialsMatch,
+} from "@/lib/admin-credentials";
 
 export async function adminLogin(password: string) {
-  if (password !== process.env.ADMIN_PASSWORD) {
+  const expected = process.env.ADMIN_PASSWORD;
+  const secret = getAdminSessionSecret();
+  if (!secret || !credentialsMatch(password, expected)) {
     return { error: "Wrong password" };
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(COOKIE_NAME, "authenticated", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 60 * 60 * 24 * 30, // 30 days
-    path: "/admin",
-  });
+  const store = await cookies();
+  store.set(
+    ADMIN_COOKIE,
+    createAdminSession(secret),
+    {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: ADMIN_SESSION_SECONDS,
+      path: "/admin",
+    }
+  );
 
   return { success: true };
-}
-
-export async function adminLogout() {
-  const cookieStore = await cookies();
-  cookieStore.delete(COOKIE_NAME);
-}
-
-export async function isAdminAuthenticated() {
-  const cookieStore = await cookies();
-  return cookieStore.get(COOKIE_NAME)?.value === "authenticated";
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   motion,
   useMotionValueEvent,
@@ -162,7 +162,7 @@ function WelcomePartyImage() {
           fill
           sizes="(min-width: 960px) 960px, 100vw"
           className="object-cover"
-          priority
+          preload
         />
       </div>
     </div>
@@ -332,11 +332,7 @@ function StackCard({
 }
 
 function ScheduleDeck({ progress }: { progress: MotionValue<number> }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  useEffect(() => {
-    setActiveIndex(getActiveCardIndex(progress.get()));
-  }, [progress]);
+  const [activeIndex, setActiveIndex] = useState(() => getActiveCardIndex(progress.get()));
 
   useMotionValueEvent(progress, "change", (latest) => {
     const next = getActiveCardIndex(latest);

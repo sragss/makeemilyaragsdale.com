@@ -8,7 +8,7 @@ import { toast } from "sonner";
 const AGENT_PROMPT = `You have access to the MakeEmilyARagsdale.com wedding admin API.
 
 Base URL: https://makeemilyaragsdale.com/api/admin
-Auth: Bearer emily-ragsdale (pass as Authorization header)
+Auth: Bearer <ADMIN_API_TOKEN> (pass as Authorization header)
 OpenAPI spec: https://makeemilyaragsdale.com/api/admin/openapi.json
 
 This API manages wedding RSVPs for Emily Devery & Sam Ragsdale's wedding (Feb 27, 2027, San Miguel de Allende, Mexico).

@@ -1,6 +1,7 @@
 "use server";
 
 import { getDb } from "@/db";
+import { EMAIL_REGEX } from "@/lib/constants";
 import { addressSubmissions } from "@/db/schema";
 
 export interface AddressSubmissionInput {
@@ -14,8 +15,6 @@ export interface AddressSubmissionInput {
   postalCode: string;
   country: string;
 }
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function trimAll(input: AddressSubmissionInput) {
   return {
