@@ -2,7 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import {
   convertToModelMessages,
   streamText,
-  type UIMessage,
+  safeValidateUIMessages,
 } from "ai";
 import { WEDDING_CONCIERGE_SYSTEM_PROMPT } from "@/lib/wedding-concierge-prompt";
 
@@ -31,24 +31,54 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: unknown;
+  const invalidRequest = () => Response.json({ error: "Invalid request." }, { status: 400 });
+  const reader = req.body?.getReader();
+  if (!reader) return invalidRequest();
 
+  const decoder = new TextDecoder();
+  let size = 0;
+  let body = "";
   try {
-    body = await req.json();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 512 * 1024) {
+        void reader.cancel().catch(() => {});
+        return Response.json({ error: "Request is too large." }, { status: 413 });
+      }
+      body += decoder.decode(value, { stream: true });
+    }
+    body += decoder.decode();
   } catch {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+    return invalidRequest();
+  } finally {
+    reader.releaseLock();
   }
 
-  const messages = (body as { messages?: unknown }).messages;
-
-  if (!Array.isArray(messages)) {
-    return Response.json({ error: "Invalid request." }, { status: 400 });
+  let messages;
+  try {
+    const input = JSON.parse(body);
+    if (!Array.isArray(input?.messages) || input.messages.length > 32) return invalidRequest();
+    const validated = await safeValidateUIMessages({ messages: input.messages });
+    if (!validated.success) return invalidRequest();
+    if (validated.data.at(-1)?.role !== "user" || validated.data.some((message) =>
+      message.role === "system" || message.parts.some((part) =>
+        part.type === "file" || (message.role === "user" &&
+          (part.type !== "text" || part.text.length > 8000))
+      )
+    )) return invalidRequest();
+    messages = await convertToModelMessages(validated.data, { ignoreIncompleteToolCalls: true });
+  } catch {
+    return invalidRequest();
   }
 
   const result = streamText({
     model: anthropic(MODEL),
     system: getSystemPrompt(),
-    messages: await convertToModelMessages(messages as UIMessage[]),
+    messages,
+    abortSignal: req.signal,
+    maxOutputTokens: 4096,
     temperature: 0.4,
     tools: {
       web_search: anthropic.tools.webSearch_20250305({

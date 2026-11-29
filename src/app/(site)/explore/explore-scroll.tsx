@@ -1,7 +1,6 @@
 "use client";
 
-import Image from "next/image";
-import { ScrollStackPanels } from "@/components/scroll-stage";
+import { ScrollPanelImage, ScrollStackPanels } from "@/components/scroll-stage";
 
 type Activity = {
   name: string;
@@ -105,8 +104,8 @@ export function ExploreScroll() {
     <ScrollStackPanels className="relative -mt-12 w-full md:-mt-10">
       <HeroPanel />
       <IntroPanel />
-      {ACTIVITIES.map((activity, i) => (
-        <ActivityPanel key={activity.name} activity={activity} priority={i === 0} />
+      {ACTIVITIES.map((activity) => (
+        <ActivityPanel key={activity.name} activity={activity} />
       ))}
       <RestaurantsPanel />
     </ScrollStackPanels>
@@ -116,11 +115,11 @@ export function ExploreScroll() {
 function HeroPanel() {
   return (
     <section className="relative h-full w-full overflow-hidden">
-      <Image
+      <ScrollPanelImage
         src="/images/Explore.png"
         alt="Cobblestone street in San Miguel de Allende leading to the Parroquia"
         fill
-        priority
+        preload
         sizes="100vw"
         className="object-cover brightness-[0.85]"
       />
@@ -157,10 +156,8 @@ function IntroPanel() {
 
 function ActivityPanel({
   activity,
-  priority,
 }: {
   activity: Activity;
-  priority?: boolean;
 }) {
   const href =
     activity.href ??
@@ -178,21 +175,19 @@ function ActivityPanel({
               aria-label={`${activity.name} — opens in a new tab`}
               className="group relative block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-garden-green"
             >
-              <Image
+              <ScrollPanelImage
                 src={activity.image}
                 alt={activity.alt}
                 fill
-                priority={priority}
                 sizes="(min-width: 768px) 60vw, 100vw"
                 className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.02]"
               />
             </a>
           ) : (
-            <Image
+            <ScrollPanelImage
               src={activity.image}
               alt={activity.alt}
               fill
-              priority={priority}
               sizes="(min-width: 768px) 60vw, 100vw"
               className="object-cover"
             />

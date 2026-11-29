@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
-import { isAdminAuthenticated } from "../actions";
+import { isAdminAuthenticated } from "@/lib/admin-session";
 import { CopyButton } from "../copy-button";
 import { DeleteSubmissionButton } from "./delete-button";
 

@@ -3,7 +3,7 @@ import { getDb } from "@/db";
 import { invites } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { Separator } from "@/components/ui/separator";
-import { isAdminAuthenticated } from "../../actions";
+import { isAdminAuthenticated } from "@/lib/admin-session";
 import { redirect } from "next/navigation";
 import { EditForm } from "./edit-form";
 import { EventLog } from "./event-log";
@@ -33,7 +33,7 @@ export default async function AdminRsvpDetail({
     },
   });
 
-  if (!invite) {
+  if (!invite || invite.deleted) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center px-6 py-24">
         <p className="text-muted-foreground">

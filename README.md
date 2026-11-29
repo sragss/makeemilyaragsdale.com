@@ -56,5 +56,7 @@ Guests use `/rsvp` directly. There is no invite code entry and no hotel eligibil
 
 - **URL**: makeemilyaragsdale.com/admin
 - **Password**: Set via `ADMIN_PASSWORD`
+- **API**: Set a separate `ADMIN_API_TOKEN` to enable bearer authentication for `/api/admin`.
+- **Session signing**: Set `ADMIN_SESSION_SECRET` to use a separate signing secret. If unset, sessions are signed using `ADMIN_PASSWORD`.
 - Click a guest group in the table to edit guest details, hotel booking status, and booking value
 - Create manual RSVP records with the "+ New RSVP" button

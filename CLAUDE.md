@@ -38,28 +38,28 @@ There is no invite-code flow and no `/rsvp/[code]` route.
 
 ## Admin API
 
-All requests require `Authorization: Bearer <ADMIN_PASSWORD>`.
+All requests require `Authorization: Bearer <ADMIN_API_TOKEN>`.
 
 Base URL: `https://makeemilyaragsdale.com/api/admin`.
 
 ### Read
 
 ```bash
-curl -H "Authorization: Bearer $ADMIN_PASSWORD" \
+curl -H "Authorization: Bearer $ADMIN_API_TOKEN" \
   "https://makeemilyaragsdale.com/api/admin?action=list"
 ```
 
 Returns `{ rsvps: [...], count: N }`.
 
 ```bash
-curl -H "Authorization: Bearer $ADMIN_PASSWORD" \
+curl -H "Authorization: Bearer $ADMIN_API_TOKEN" \
   "https://makeemilyaragsdale.com/api/admin?action=get&id=RSVP_ID"
 ```
 
 Returns one RSVP with guests, hotel booking, and activity events.
 
 ```bash
-curl -H "Authorization: Bearer $ADMIN_PASSWORD" \
+curl -H "Authorization: Bearer $ADMIN_API_TOKEN" \
   "https://makeemilyaragsdale.com/api/admin?action=stats"
 ```
 

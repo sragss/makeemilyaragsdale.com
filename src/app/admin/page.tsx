@@ -9,7 +9,7 @@ import {
   householdHasRsvped,
 } from "@/lib/guest-matching";
 import { formatDisplayName } from "@/lib/format-name";
-import { isAdminAuthenticated } from "./actions";
+import { isAdminAuthenticated } from "@/lib/admin-session";
 import { LoginForm } from "./login-form";
 import { CreateRsvpForm } from "./create-rsvp";
 import { AdminViews } from "./admin-views";

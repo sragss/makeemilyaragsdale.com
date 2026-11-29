@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EMAIL_REGEX } from "@/lib/constants";
 import { submitAddressEntry } from "./actions";
 
 interface FormState {
@@ -32,8 +33,6 @@ function createEmptyForm(): FormState {
   };
 }
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 function isFormComplete(form: FormState) {
   return Boolean(
     form.name.trim() &&
@@ -53,6 +52,11 @@ export function AddressFlow() {
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const confirmationRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (done) confirmationRef.current?.focus();
+  }, [done]);
 
   function updateField(field: FormField, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -60,7 +64,7 @@ export function AddressFlow() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!isFormComplete(form)) return;
+    if (saving || !isFormComplete(form)) return;
 
     setSaving(true);
     setSubmitError("");
@@ -90,12 +94,11 @@ export function AddressFlow() {
             alt="S & E"
             width={88}
             height={120}
-            priority
             className="h-auto w-[58px] sm:w-[66px]"
           />
-          <p className="mt-4 font-serif text-3xl font-light uppercase tracking-[0.12em] text-garden-cream">
+          <h2 ref={confirmationRef} tabIndex={-1} className="mt-4 font-serif text-3xl font-light uppercase tracking-[0.12em] text-garden-cream outline-none">
             Thank you
-          </p>
+          </h2>
           <p className="mt-5 font-serif text-base italic leading-[1.25] text-garden-cream">
             We&apos;ll be in touch with details for the
             <br />
@@ -104,7 +107,7 @@ export function AddressFlow() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-7">
-          <FieldGroup label="Name">
+          <FieldGroup label="Name" htmlFor="contact-name">
             <InvitationInput
               id="contact-name"
               autoComplete="name"
@@ -114,7 +117,7 @@ export function AddressFlow() {
             />
           </FieldGroup>
 
-          <FieldGroup label="Email">
+          <FieldGroup label="Email" htmlFor="contact-email">
             <InvitationInput
               id="contact-email"
               type="email"
@@ -125,7 +128,7 @@ export function AddressFlow() {
             />
           </FieldGroup>
 
-          <FieldGroup label="Phone">
+          <FieldGroup label="Phone" htmlFor="contact-phone">
             <InvitationInput
               id="contact-phone"
               type="tel"
@@ -140,6 +143,7 @@ export function AddressFlow() {
             <div className="space-y-4">
               <InvitationInput
                 id="address-line-1"
+                ariaLabel="Street address"
                 autoComplete="address-line1"
                 value={form.addressLine1}
                 onChange={(v) => updateField("addressLine1", v)}
@@ -147,6 +151,7 @@ export function AddressFlow() {
               />
               <InvitationInput
                 id="address-line-2"
+                ariaLabel="Apartment or suite (optional)"
                 autoComplete="address-line2"
                 value={form.addressLine2}
                 onChange={(v) => updateField("addressLine2", v)}
@@ -155,6 +160,7 @@ export function AddressFlow() {
               <div className="grid grid-cols-[1fr_3rem_4rem] gap-3 sm:gap-4">
                 <InvitationInput
                   id="address-city"
+                  ariaLabel="City"
                   autoComplete="address-level2"
                   value={form.city}
                   onChange={(v) => updateField("city", v)}
@@ -162,6 +168,7 @@ export function AddressFlow() {
                 />
                 <InvitationInput
                   id="address-region"
+                  ariaLabel="State or region"
                   autoComplete="address-level1"
                   value={form.region}
                   onChange={(v) => updateField("region", v)}
@@ -169,6 +176,7 @@ export function AddressFlow() {
                 />
                 <InvitationInput
                   id="address-postal"
+                  ariaLabel="Postal code"
                   autoComplete="postal-code"
                   value={form.postalCode}
                   onChange={(v) => updateField("postalCode", v)}
@@ -177,6 +185,7 @@ export function AddressFlow() {
               </div>
               <InvitationInput
                 id="address-country"
+                ariaLabel="Country"
                 autoComplete="country-name"
                 value={form.country}
                 onChange={(v) => updateField("country", v)}
@@ -186,7 +195,7 @@ export function AddressFlow() {
           </FieldGroup>
 
           {submitError && (
-            <p className="text-center text-sm text-garden-cream/90">
+            <p role="alert" className="text-center text-sm text-garden-cream/90">
               {submitError}
             </p>
           )}
@@ -235,7 +244,7 @@ function InvitationCard({
               alt="S & E"
               width={88}
               height={120}
-              priority
+              preload
               className="h-auto w-[68px] sm:w-[78px]"
             />
           </div>
@@ -248,16 +257,19 @@ function InvitationCard({
 
 function FieldGroup({
   label,
+  htmlFor,
   children,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
 }) {
+  const Label = htmlFor ? "label" : "p";
   return (
     <div className="space-y-2.5">
-      <p className="font-serif text-[11px] font-medium uppercase tracking-[0.42em] text-garden-cream">
+      <Label htmlFor={htmlFor} className="block font-serif text-[11px] font-medium uppercase tracking-[0.42em] text-garden-cream">
         {label}
-      </p>
+      </Label>
       {children}
     </div>
   );
@@ -270,6 +282,7 @@ function InvitationInput({
   placeholder,
   type,
   autoComplete,
+  ariaLabel,
 }: {
   id: string;
   value: string;
@@ -277,12 +290,14 @@ function InvitationInput({
   placeholder?: string;
   type?: string;
   autoComplete?: string;
+  ariaLabel?: string;
 }) {
   return (
     <input
       id={id}
       type={type ?? "text"}
       autoComplete={autoComplete}
+      aria-label={ariaLabel}
       value={value}
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}

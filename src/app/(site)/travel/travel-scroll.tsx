@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { Globe, Mail, Phone } from "lucide-react";
-import { ScrollStackPanels } from "@/components/scroll-stage";
+import { ScrollPanelImage, ScrollStackPanels } from "@/components/scroll-stage";
 import { BelmondCarousel } from "./belmond-carousel";
 
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -154,11 +153,11 @@ export function TravelScroll() {
 function HeroPanel() {
   return (
     <section className="relative h-full w-full overflow-hidden">
-      <Image
+      <ScrollPanelImage
         src="/images/TravelandStay-Hero.png"
         alt="San Miguel de Allende skyline at golden hour"
         fill
-        priority
+        preload
         sizes="100vw"
         className="scale-110 object-cover object-[70%_50%] md:object-center"
       />
@@ -221,7 +220,7 @@ function HotelsPanel() {
               className="group relative block aspect-[3/2] w-full overflow-hidden"
               aria-label={`${hotel.name} - opens in a new tab`}
             >
-              <Image
+              <ScrollPanelImage
                 src={hotel.src}
                 alt={hotel.name}
                 fill

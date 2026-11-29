@@ -49,6 +49,8 @@ export function renderInvitationOG() {
               borderColor: "rgba(242,228,188,0.5)",
             }}
           />
+          {/* ImageResponse needs an inline image source for Satori. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logoData} width={210} height={287} alt="" />
         </div>
       </div>
