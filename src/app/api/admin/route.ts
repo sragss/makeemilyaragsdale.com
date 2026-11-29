@@ -36,30 +36,30 @@ export async function GET(req: NextRequest) {
       orderBy: (invites, { desc }) => [desc(invites.createdAt)],
     });
     const result = all.map((invite) => ({
-        id: invite.id,
-        maxGuests: invite.maxGuests,
-        address: invite.address,
-        notes: invite.notes,
-        guests: invite.guests.map((guest) => ({
-          id: guest.id,
-          name: guest.name,
-          isPrimary: guest.isPrimary,
-          attendingFriday: guest.attendingFriday,
-          attendingSaturday: guest.attendingSaturday,
-          email: guest.email,
-          phone: guest.phone,
-          mainCoursePreference: guest.mainCoursePreference,
-          dietaryRestrictions: guest.dietaryRestrictions,
-          plusOneName: guest.plusOneName,
-        })),
-        hotel: invite.hotelBookings
-          ? {
-              willBook: invite.hotelBookings.willBook,
-              bookingComplete: invite.hotelBookings.bookingComplete,
-              bookingValue: invite.hotelBookings.bookingValue,
-            }
-          : null,
-      }));
+      id: invite.id,
+      maxGuests: invite.maxGuests,
+      address: invite.address,
+      notes: invite.notes,
+      guests: invite.guests.map((guest) => ({
+        id: guest.id,
+        name: guest.name,
+        isPrimary: guest.isPrimary,
+        attendingFriday: guest.attendingFriday,
+        attendingSaturday: guest.attendingSaturday,
+        email: guest.email,
+        phone: guest.phone,
+        mainCoursePreference: guest.mainCoursePreference,
+        dietaryRestrictions: guest.dietaryRestrictions,
+        plusOneName: guest.plusOneName,
+      })),
+      hotel: invite.hotelBookings
+        ? {
+            willBook: invite.hotelBookings.willBook,
+            bookingComplete: invite.hotelBookings.bookingComplete,
+            bookingValue: invite.hotelBookings.bookingValue,
+          }
+        : null,
+    }));
     return NextResponse.json({ rsvps: result, count: result.length });
   }
 

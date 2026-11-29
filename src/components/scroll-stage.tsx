@@ -126,7 +126,7 @@ export function ScrollStage({
         style={{ height: `${Math.max(1, frames) * 100}vh`, ...style }}
       >
         <div
-          className={cn("sticky top-0 h-screen overflow-hidden", viewportClassName)}
+          className={cn("sticky top-0 h-screen overflow-clip", viewportClassName)}
         >
           {children(scrollYProgress, controls)}
         </div>

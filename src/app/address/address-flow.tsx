@@ -143,7 +143,7 @@ export function AddressFlow() {
             <div className="space-y-4">
               <InvitationInput
                 id="address-line-1"
-                ariaLabel="Street address"
+                label="Street address"
                 autoComplete="address-line1"
                 value={form.addressLine1}
                 onChange={(v) => updateField("addressLine1", v)}
@@ -151,7 +151,7 @@ export function AddressFlow() {
               />
               <InvitationInput
                 id="address-line-2"
-                ariaLabel="Apartment or suite (optional)"
+                label="Apartment or suite (optional)"
                 autoComplete="address-line2"
                 value={form.addressLine2}
                 onChange={(v) => updateField("addressLine2", v)}
@@ -160,7 +160,7 @@ export function AddressFlow() {
               <div className="grid grid-cols-[1fr_3rem_4rem] gap-3 sm:gap-4">
                 <InvitationInput
                   id="address-city"
-                  ariaLabel="City"
+                  label="City"
                   autoComplete="address-level2"
                   value={form.city}
                   onChange={(v) => updateField("city", v)}
@@ -168,7 +168,7 @@ export function AddressFlow() {
                 />
                 <InvitationInput
                   id="address-region"
-                  ariaLabel="State or region"
+                  label="State or region"
                   autoComplete="address-level1"
                   value={form.region}
                   onChange={(v) => updateField("region", v)}
@@ -176,7 +176,7 @@ export function AddressFlow() {
                 />
                 <InvitationInput
                   id="address-postal"
-                  ariaLabel="Postal code"
+                  label="Postal code"
                   autoComplete="postal-code"
                   value={form.postalCode}
                   onChange={(v) => updateField("postalCode", v)}
@@ -185,7 +185,7 @@ export function AddressFlow() {
               </div>
               <InvitationInput
                 id="address-country"
-                ariaLabel="Country"
+                label="Country"
                 autoComplete="country-name"
                 value={form.country}
                 onChange={(v) => updateField("country", v)}
@@ -282,7 +282,7 @@ function InvitationInput({
   placeholder,
   type,
   autoComplete,
-  ariaLabel,
+  label,
 }: {
   id: string;
   value: string;
@@ -290,18 +290,20 @@ function InvitationInput({
   placeholder?: string;
   type?: string;
   autoComplete?: string;
-  ariaLabel?: string;
+  label?: string;
 }) {
   return (
-    <input
-      id={id}
-      type={type ?? "text"}
-      autoComplete={autoComplete}
-      aria-label={ariaLabel}
-      value={value}
-      placeholder={placeholder}
-      onChange={(event) => onChange(event.target.value)}
-      className="w-full border-b border-garden-cream/40 bg-transparent py-2 font-serif text-base text-garden-cream placeholder:text-garden-cream/35 focus:border-garden-cream focus:outline-none"
-    />
+    <>
+      {label && <label className="sr-only" htmlFor={id}>{label}</label>}
+      <input
+        id={id}
+        type={type ?? "text"}
+        autoComplete={autoComplete}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full border-b border-garden-cream/40 bg-transparent py-2 font-serif text-base text-garden-cream placeholder:text-garden-cream/35 focus:border-garden-cream focus:outline-none"
+      />
+    </>
   );
 }
