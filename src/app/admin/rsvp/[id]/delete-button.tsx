@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { deleteRsvp } from "./actions";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 export function DeleteButton({
   inviteId,
@@ -42,8 +43,13 @@ export function DeleteButton({
           disabled={deleting}
           onClick={async () => {
             setDeleting(true);
-            await deleteRsvp(inviteId);
-            router.push("/admin");
+            try {
+              await deleteRsvp(inviteId);
+              router.replace("/admin");
+            } catch {
+              setDeleting(false);
+              toast.error("Could not delete this RSVP. Try again.");
+            }
           }}
         >
           {deleting ? "Deleting..." : "Yes, delete"}
@@ -51,6 +57,7 @@ export function DeleteButton({
         <Button
           variant="outline"
           size="sm"
+          disabled={deleting}
           onClick={() => setConfirming(false)}
         >
           Cancel

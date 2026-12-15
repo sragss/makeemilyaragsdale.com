@@ -2,88 +2,82 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { EMAIL_REGEX } from "@/lib/constants";
 import { submitAddressEntry } from "./actions";
+import {
+  addressRequirements,
+  validateAddress,
+  type AddressErrors,
+  type AddressSubmissionInput,
+} from "./validation";
 
-interface FormState {
-  name: string;
-  email: string;
-  phone: string;
-  addressLine1: string;
-  addressLine2: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-}
-
-type FormField = keyof FormState;
-
-function createEmptyForm(): FormState {
-  return {
-    name: "",
-    email: "",
-    phone: "",
-    addressLine1: "",
-    addressLine2: "",
-    city: "",
-    region: "",
-    postalCode: "",
-    country: "United States",
-  };
-}
-
-function isFormComplete(form: FormState) {
-  return Boolean(
-    form.name.trim() &&
-      form.email.trim() &&
-      EMAIL_REGEX.test(form.email.trim()) &&
-      form.phone.trim() &&
-      form.addressLine1.trim() &&
-      form.city.trim() &&
-      form.region.trim() &&
-      form.postalCode.trim() &&
-      form.country.trim()
-  );
-}
+const retryMessage = "We couldn’t confirm your address was saved. Please try again.";
 
 export function AddressFlow() {
-  const [form, setForm] = useState<FormState>(createEmptyForm);
+  const [country, setCountry] = useState("United States");
+  const [errors, setErrors] = useState<AddressErrors>({});
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
+  const inFlight = useRef(false);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
+  const { us, requiresRegion } = addressRequirements(country);
 
   useEffect(() => {
     if (done) confirmationRef.current?.focus();
   }, [done]);
 
-  function updateField(field: FormField, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
+  function showErrors(form: HTMLFormElement, issues: AddressErrors) {
+    setErrors(issues);
+    if (Object.keys(issues).length === 0) {
+      setSubmitError(retryMessage);
+      return;
+    }
+    // Wait until the descriptions are mounted and the fieldset is enabled.
+    requestAnimationFrame(() => {
+      form.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+    });
   }
 
-  async function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !isFormComplete(form)) return;
+    if (inFlight.current) return;
 
-    setSaving(true);
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form));
+    const parsed = validateAddress(fields);
     setSubmitError("");
+    if (!parsed.success) {
+      showErrors(form, parsed.errors);
+      return;
+    }
 
+    inFlight.current = true;
+    setSaving(true);
+    setErrors({});
     try {
-      await submitAddressEntry(form);
-      setDone(true);
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again."
-      );
+      const result = await submitAddressEntry(parsed.data);
+      if (result.success) {
+        setDone(true);
+      } else {
+        showErrors(form, result.errors);
+      }
+    } catch {
+      setSubmitError(retryMessage);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
-  const canSubmit = isFormComplete(form);
+  function handleChange(event: React.FormEvent<HTMLFormElement>) {
+    const fields = new FormData(event.currentTarget);
+    setCountry(String(fields.get("country") ?? ""));
+    setSubmitError("");
+    if (Object.keys(errors).length > 0) {
+      const result = validateAddress(Object.fromEntries(fields));
+      setErrors(result.success ? {} : result.errors);
+    }
+  }
 
   return (
     <InvitationCard hideLogo={done}>
@@ -96,117 +90,112 @@ export function AddressFlow() {
             height={120}
             className="h-auto w-[58px] sm:w-[66px]"
           />
-          <h2 ref={confirmationRef} tabIndex={-1} className="mt-4 font-serif text-3xl font-light uppercase tracking-[0.12em] text-garden-cream outline-none">
+          <h1
+            ref={confirmationRef}
+            tabIndex={-1}
+            className="mt-4 font-serif text-3xl font-light uppercase tracking-[0.12em] text-garden-cream outline-none"
+          >
             Thank you
-          </h2>
-          <p className="mt-5 font-serif text-base italic leading-[1.25] text-garden-cream">
-            We&apos;ll be in touch with details for the
-            <br />
-            wedding weekend soon.
+          </h1>
+          <p className="mt-5 font-serif text-lg italic leading-tight text-garden-cream">
+            We’ve received your mailing address.
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-7">
-          <FieldGroup label="Name" htmlFor="contact-name">
+        <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} aria-busy={saving}>
+          <h1 className="mb-7 text-center font-serif text-2xl font-light text-garden-cream">
+            Mailing address
+          </h1>
+          <fieldset disabled={saving} className="min-w-0 space-y-5">
             <InvitationInput
               id="contact-name"
+              name="name"
+              label="Full name"
               autoComplete="name"
-              value={form.name}
-              onChange={(v) => updateField("name", v)}
               placeholder="Jane Doe"
+              error={errors.name}
             />
-          </FieldGroup>
-
-          <FieldGroup label="Email" htmlFor="contact-email">
             <InvitationInput
               id="contact-email"
+              name="email"
+              label="Email"
               type="email"
               autoComplete="email"
-              value={form.email}
-              onChange={(v) => updateField("email", v)}
               placeholder="jane@example.com"
+              error={errors.email}
             />
-          </FieldGroup>
-
-          <FieldGroup label="Phone" htmlFor="contact-phone">
             <InvitationInput
               id="contact-phone"
+              name="phone"
+              label="Phone"
               type="tel"
               autoComplete="tel"
-              value={form.phone}
-              onChange={(v) => updateField("phone", v)}
               placeholder="+1 555 123 4567"
+              error={errors.phone}
             />
-          </FieldGroup>
-
-          <FieldGroup label="Address">
-            <div className="space-y-4">
+            <InvitationInput
+              id="address-line-1"
+              name="addressLine1"
+              label="Street address"
+              autoComplete="address-line1"
+              error={errors.addressLine1}
+            />
+            <InvitationInput
+              id="address-line-2"
+              name="addressLine2"
+              label="Apartment or suite"
+              autoComplete="address-line2"
+              required={false}
+              error={errors.addressLine2}
+            />
+            <InvitationInput
+              id="address-country"
+              name="country"
+              label="Country"
+              autoComplete="country-name"
+              defaultValue="United States"
+              error={errors.country}
+            />
+            <InvitationInput
+              id="address-city"
+              name="city"
+              label="City or town"
+              autoComplete="address-level2"
+              error={errors.city}
+            />
+            <div className={requiresRegion ? "grid grid-cols-2 gap-4" : "space-y-5"}>
               <InvitationInput
-                id="address-line-1"
-                label="Street address"
-                autoComplete="address-line1"
-                value={form.addressLine1}
-                onChange={(v) => updateField("addressLine1", v)}
-                placeholder="Street address"
+                id="address-region"
+                name="region"
+                label={us ? "State" : "Region"}
+                autoComplete="address-level1"
+                required={requiresRegion}
+                error={errors.region}
               />
               <InvitationInput
-                id="address-line-2"
-                label="Apartment or suite (optional)"
-                autoComplete="address-line2"
-                value={form.addressLine2}
-                onChange={(v) => updateField("addressLine2", v)}
-                placeholder="Apt, suite (optional)"
-              />
-              <div className="grid grid-cols-[1fr_3rem_4rem] gap-3 sm:gap-4">
-                <InvitationInput
-                  id="address-city"
-                  label="City"
-                  autoComplete="address-level2"
-                  value={form.city}
-                  onChange={(v) => updateField("city", v)}
-                  placeholder="City"
-                />
-                <InvitationInput
-                  id="address-region"
-                  label="State or region"
-                  autoComplete="address-level1"
-                  value={form.region}
-                  onChange={(v) => updateField("region", v)}
-                  placeholder="State"
-                />
-                <InvitationInput
-                  id="address-postal"
-                  label="Postal code"
-                  autoComplete="postal-code"
-                  value={form.postalCode}
-                  onChange={(v) => updateField("postalCode", v)}
-                  placeholder="ZIP"
-                />
-              </div>
-              <InvitationInput
-                id="address-country"
-                label="Country"
-                autoComplete="country-name"
-                value={form.country}
-                onChange={(v) => updateField("country", v)}
-                placeholder="Country"
+                id="address-postal"
+                name="postalCode"
+                label={us ? "ZIP code" : "Postal code"}
+                autoComplete="postal-code"
+                inputMode={us ? "numeric" : "text"}
+                required={requiresRegion}
+                error={errors.postalCode}
               />
             </div>
-          </FieldGroup>
+          </fieldset>
 
           {submitError && (
-            <p role="alert" className="text-center text-sm text-garden-cream/90">
+            <p role="alert" className="mt-5 text-center text-sm text-garden-cream">
               {submitError}
             </p>
           )}
-
-          <div className="flex justify-center pt-2">
+          <div className="mt-7 flex justify-center">
             <button
               type="submit"
-              disabled={saving || !canSubmit}
-              className="border border-garden-cream/80 bg-garden-cream px-12 py-3 font-serif text-xs font-semibold uppercase tracking-[0.4em] text-garden-olive transition-opacity disabled:opacity-40"
+              disabled={saving}
+              className="border border-garden-cream/80 bg-garden-cream px-8 py-3 font-serif text-sm font-semibold uppercase tracking-[0.22em] text-garden-moss transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-garden-cream disabled:opacity-60"
             >
-              {saving ? "Sending" : "Share"}
+              {saving ? "Saving…" : "Save address"}
             </button>
           </div>
         </form>
@@ -223,7 +212,7 @@ function InvitationCard({
   hideLogo?: boolean;
 }) {
   return (
-    <div className="relative w-full overflow-hidden rounded-sm bg-garden-olive shadow-[0_2px_6px_rgba(0,0,0,0.12),0_30px_60px_-15px_rgba(0,0,0,0.45)]">
+    <div className="relative w-full overflow-hidden rounded-sm bg-garden-moss shadow-[0_2px_6px_rgba(0,0,0,0.12),0_30px_60px_-15px_rgba(0,0,0,0.45)]">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-[0.07] mix-blend-overlay"
@@ -236,16 +225,16 @@ function InvitationCard({
         aria-hidden
         className="pointer-events-none absolute inset-3 rounded-sm border-[5px] border-double border-garden-cream/45"
       />
-      <div className="relative px-10 py-12 sm:px-16 sm:py-14">
+      <div className="relative px-9 py-10 sm:px-14 sm:py-12">
         {!hideLogo && (
-          <div className="mb-10 flex flex-col items-center">
+          <div className="mb-4 flex flex-col items-center">
             <Image
               src="/images/se-logo.png"
               alt="S & E"
               width={88}
               height={120}
               preload
-              className="h-auto w-[68px] sm:w-[78px]"
+              className="h-auto w-[58px] sm:w-[66px]"
             />
           </div>
         )}
@@ -255,55 +244,46 @@ function InvitationCard({
   );
 }
 
-function FieldGroup({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  children: React.ReactNode;
-}) {
-  const Label = htmlFor ? "label" : "p";
-  return (
-    <div className="space-y-2.5">
-      <Label htmlFor={htmlFor} className="block font-serif text-[11px] font-medium uppercase tracking-[0.42em] text-garden-cream">
-        {label}
-      </Label>
-      {children}
-    </div>
-  );
-}
-
 function InvitationInput({
   id,
-  value,
-  onChange,
-  placeholder,
-  type,
-  autoComplete,
+  name,
   label,
+  required = true,
+  error,
+  ...props
 }: {
   id: string;
-  value: string;
-  onChange: (value: string) => void;
+  name: keyof AddressSubmissionInput;
+  label: string;
+  required?: boolean;
+  error?: string;
   placeholder?: string;
   type?: string;
-  autoComplete?: string;
-  label?: string;
+  autoComplete: string;
+  inputMode?: "numeric" | "text";
+  defaultValue?: string;
 }) {
+  const errorId = `${id}-error`;
   return (
-    <>
-      {label && <label className="sr-only" htmlFor={id}>{label}</label>}
+    <div className="min-w-0 text-garden-cream">
+      <label htmlFor={id} className="block font-serif text-xs font-medium uppercase tracking-[0.18em]">
+        {label}
+        {!required && <span className="ml-1 text-sm italic normal-case tracking-normal">(optional)</span>}
+      </label>
       <input
+        {...props}
         id={id}
-        type={type ?? "text"}
-        autoComplete={autoComplete}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full border-b border-garden-cream/40 bg-transparent py-2 font-serif text-base text-garden-cream placeholder:text-garden-cream/35 focus:border-garden-cream focus:outline-none"
+        name={name}
+        required={required}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className="min-h-11 w-full min-w-0 scroll-mt-16 border-b border-garden-cream/55 bg-transparent py-2 font-serif text-lg placeholder:text-garden-cream/75 focus:border-garden-cream focus:shadow-[0_1px_0_currentColor] focus:outline-none aria-invalid:border-garden-cream aria-invalid:bg-garden-cream/10"
       />
-    </>
+      {error && (
+        <p id={errorId} className="mt-1.5 text-sm leading-snug">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

@@ -27,6 +27,7 @@ function parseDietary(value: string): DietaryOption[] {
 export function DietaryPicker({
   value,
   onChange,
+  id,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -42,8 +43,8 @@ export function DietaryPicker({
   }
 
   return (
-    <div className="space-y-3">
-      <p className="font-edict text-[11px] font-medium uppercase tracking-[0.28em] text-garden-cream sm:text-[10px] sm:tracking-[0.36em]">
+    <div role="group" aria-labelledby={`${id}-label`} className="space-y-3">
+      <p id={`${id}-label`} className="font-edict text-[11px] font-medium uppercase tracking-[0.28em] text-garden-cream sm:text-[10px] sm:tracking-[0.36em]">
         Dietary needs
       </p>
       <div className="flex flex-wrap gap-2">

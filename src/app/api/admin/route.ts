@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq } from "drizzle-orm";
+import { and, eq, exists, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { guests, invites } from "@/db/schema";
 import { AdminPostRequest, UpdateGuestFields } from "@/lib/api-schemas";
 import { credentialsMatch } from "@/lib/admin-credentials";
-import { EMAIL_REGEX } from "@/lib/constants";
-import { createRsvpGroup, upsertHotelBooking } from "@/lib/rsvp-store";
+import { attendanceTotals } from "@/app/admin/attendance";
+import { createRsvpGroup, SubmissionConflictError } from "@/lib/rsvp-store";
 import { z } from "zod";
 
 function unauthorized() {
@@ -16,6 +16,10 @@ function badRequest(message: string) {
   return NextResponse.json({ error: message }, { status: 400 });
 }
 
+function conflict(message: string) {
+  return NextResponse.json({ error: message }, { status: 409 });
+}
+
 function checkAuth(req: NextRequest): boolean {
   const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
   return credentialsMatch(token, process.env.ADMIN_API_TOKEN);
@@ -24,7 +28,16 @@ function checkAuth(req: NextRequest): boolean {
 // GET /api/admin?action=list|get|stats
 export async function GET(req: NextRequest) {
   if (!checkAuth(req)) return unauthorized();
+  try {
+    const result = await readAdminData(req);
+    result.headers.set("Cache-Control", "private, no-store");
+    return result;
+  } catch {
+    return NextResponse.json({ error: "Could not load RSVPs. Try again." }, { status: 503 });
+  }
+}
 
+async function readAdminData(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action") ?? "list";
   const db = getDb();
@@ -32,7 +45,10 @@ export async function GET(req: NextRequest) {
   if (action === "list") {
     const all = await db.query.invites.findMany({
       where: eq(invites.deleted, false),
-      with: { guests: true, hotelBookings: true },
+      with: {
+        guests: { orderBy: (g, { desc, asc }) => [desc(g.isPrimary), asc(g.createdAt), asc(g.id)] },
+        hotelBookings: true,
+      },
       orderBy: (invites, { desc }) => [desc(invites.createdAt)],
     });
     const result = all.map((invite) => ({
@@ -70,7 +86,7 @@ export async function GET(req: NextRequest) {
     const invite = await db.query.invites.findFirst({
       where: eq(invites.id, id),
       with: {
-        guests: true,
+        guests: { orderBy: (g, { desc, asc }) => [desc(g.isPrimary), asc(g.createdAt), asc(g.id)] },
         hotelBookings: true,
         events: { orderBy: (events, { desc }) => [desc(events.createdAt)] },
       },
@@ -119,23 +135,7 @@ export async function GET(req: NextRequest) {
     const allGuests = active.flatMap((invite) => invite.guests);
     return NextResponse.json({
       rsvps: active.length,
-      guests: allGuests.length,
-      attendingFriday: allGuests.filter((guest) => guest.attendingFriday === true)
-        .length,
-      attendingSaturday: allGuests.filter(
-        (guest) => guest.attendingSaturday === true
-      ).length,
-      attending: allGuests.filter(
-        (guest) => guest.attendingFriday || guest.attendingSaturday
-      ).length,
-      declined: allGuests.filter(
-        (guest) =>
-          guest.attendingFriday === false && guest.attendingSaturday === false
-      ).length,
-      pending: allGuests.filter(
-        (guest) =>
-          guest.attendingFriday === null && guest.attendingSaturday === null
-      ).length,
+      ...attendanceTotals(allGuests),
       hotelBooking: active.filter(
         (invite) => invite.hotelBookings?.willBook === true
       ).length,
@@ -154,16 +154,31 @@ export async function POST(req: NextRequest) {
   if (!checkAuth(req)) return unauthorized();
 
   const parsed = AdminPostRequest.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return badRequest("Invalid admin request");
-  const body = parsed.data;
+  if (!parsed.success) {
+    const { path, message } = parsed.error.issues[0];
+    return badRequest([path.join("."), message].filter(Boolean).join(": "));
+  }
+  try {
+    return await writeAdminData(parsed.data);
+  } catch (error) {
+    if (error instanceof SubmissionConflictError) {
+      return conflict("Submission ID already used. Check the existing RSVP before retrying.");
+    }
+    return NextResponse.json(
+      { error: "Could not confirm the change. Check the RSVP before retrying." },
+      { status: 503 }
+    );
+  }
+}
+
+async function writeAdminData(body: z.infer<typeof AdminPostRequest>) {
   const db = getDb();
 
   switch (body.action) {
     case "create": {
-      const guestRows = body.guestNames.map((name) => ({ name: name.trim() }))
-        .filter((guest) => guest.name);
-      if (!guestRows.length) return badRequest("All guest names are empty");
+      const guestRows = body.guestNames.map((name) => ({ name }));
       const id = await createRsvpGroup({
+        id: body.submissionId,
         source: "ADMIN",
         guestRows,
         address: body.address || null,
@@ -185,8 +200,20 @@ export async function POST(req: NextRequest) {
         maxGuests,
         address: address === undefined ? undefined : address || null,
         notes: notes === undefined ? undefined : notes || null,
-      }).where(and(eq(invites.id, id), eq(invites.deleted, false)))
+      }).where(and(
+        eq(invites.id, id),
+        eq(invites.deleted, false),
+        maxGuests === undefined ? undefined :
+          sql`${maxGuests} >= (select count(*) from guests where invite_id = ${invites.id})`
+      ))
         .returning({ id: invites.id });
+      if (!updated && maxGuests !== undefined) {
+        const current = await db.query.invites.findFirst({
+          where: and(eq(invites.id, id), eq(invites.deleted, false)),
+          columns: { id: true },
+        });
+        if (current) return conflict("Max guests cannot be lower than the number of guests on this RSVP.");
+      }
       if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
       return NextResponse.json({ success: true, id });
     }
@@ -206,18 +233,17 @@ export async function POST(req: NextRequest) {
             with: { guests: true },
           })
         : undefined;
-      const activeGuest = guest?.invite.deleted === false ? guest
-        : group?.guests.find((row) => row.name.toLowerCase() === guestName?.toLowerCase());
+      const matches = group?.guests.filter((row) => row.name.trim().toLowerCase() === guestName?.toLowerCase());
+      if (matches && matches.length > 1) return conflict("Several guests match this name. Use guestId.");
+      const activeGuest = guest?.invite.deleted === false ? guest : matches?.[0];
       if (!activeGuest) return badRequest("Guest not found");
+      if (inviteId && inviteId !== activeGuest.inviteId) return badRequest("Guest does not belong to this RSVP.");
+      if (guestName && guestName.toLowerCase() !== activeGuest.name.trim().toLowerCase()) {
+        return conflict("Guest name changed. Reload the RSVP and try again.");
+      }
       if (!Object.keys(fields).length) return badRequest("No fields to update");
-      if (fields.name !== undefined && !fields.name.trim()) {
-        return badRequest("Guest name cannot be empty");
-      }
-      if (fields.email && !EMAIL_REGEX.test(fields.email)) {
-        return badRequest("Invalid email format");
-      }
       const nullable = (value?: string | null) => value === undefined ? undefined : value || null;
-      await db.update(guests).set({
+      const updateGuest = db.update(guests).set({
         ...fields,
         name: fields.name?.trim(),
         email: nullable(fields.email),
@@ -226,7 +252,28 @@ export async function POST(req: NextRequest) {
         dietaryRestrictions: nullable(fields.dietaryRestrictions),
         plusOneName: nullable(fields.plusOneName),
         updatedAt: new Date(),
-      }).where(eq(guests.id, activeGuest.id));
+      }).where(and(
+        eq(guests.id, activeGuest.id),
+        eq(guests.inviteId, activeGuest.inviteId),
+        eq(guests.name, activeGuest.name),
+        exists(db.select({ id: invites.id }).from(invites)
+          .where(and(eq(invites.id, activeGuest.inviteId), eq(invites.deleted, false)))),
+        fields.name === undefined || fields.name === activeGuest.name ? undefined :
+          sql`not exists (
+            select 1 from guests other where other.invite_id = ${activeGuest.inviteId}
+            and other.id <> ${activeGuest.id}
+            and lower(regexp_replace(trim(other.name), '[[:space:]]+', ' ', 'g')) =
+                lower(regexp_replace(${fields.name}, '[[:space:]]+', ' ', 'g'))
+          )`
+      )).returning({ id: guests.id });
+      // Serialize guest renames with other edits to the same RSVP so two
+      // concurrent requests cannot both claim the same name.
+      const [, updated] = await db.batch([
+        db.select({ id: invites.id }).from(invites)
+          .where(eq(invites.id, activeGuest.inviteId)).for("update"),
+        updateGuest,
+      ]);
+      if (!updated.length) return conflict("Check for duplicate names or changes to this RSVP, then try again.");
       return NextResponse.json({ success: true, guestId: activeGuest.id });
     }
 
@@ -235,16 +282,18 @@ export async function POST(req: NextRequest) {
       if (willBook === undefined && bookingComplete === undefined && bookingValue === undefined) {
         return badRequest("No fields to update");
       }
-      const invite = await db.query.invites.findFirst({
-        where: and(eq(invites.id, id), eq(invites.deleted, false)),
-        columns: { id: true },
-      });
-      if (!invite) return NextResponse.json({ error: "Not found" }, { status: 404 });
-      await upsertHotelBooking(id, {
-        willBook,
-        bookingComplete,
-        bookingValue: bookingValue === undefined ? undefined : bookingValue || null,
-      });
+      const result = await db.execute(sql`
+        INSERT INTO hotel_bookings (invite_id, will_book, booking_complete, booking_value)
+        SELECT id, ${willBook ?? null}::boolean, ${bookingComplete ?? false}::boolean,
+               ${bookingValue || null}::numeric
+        FROM invites WHERE id = ${id} AND NOT deleted FOR UPDATE
+        ON CONFLICT (invite_id) DO UPDATE SET
+          will_book = ${willBook === undefined ? sql`hotel_bookings.will_book` : sql`excluded.will_book`},
+          booking_complete = ${bookingComplete === undefined ? sql`hotel_bookings.booking_complete` : sql`excluded.booking_complete`},
+          booking_value = ${bookingValue === undefined ? sql`hotel_bookings.booking_value` : sql`excluded.booking_value`}
+        RETURNING invite_id
+      `);
+      if (!result.rows.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
       return NextResponse.json({ success: true, id });
     }
 

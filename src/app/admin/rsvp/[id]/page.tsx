@@ -2,9 +2,12 @@ import Link from "next/link";
 import { getDb } from "@/db";
 import { invites } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { Separator } from "@/components/ui/separator";
 import { isAdminAuthenticated } from "@/lib/admin-session";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { rsvpRevision, splitHistoryAvailable } from "./revision";
+import { canSplitDecline } from "./split";
 import { EditForm } from "./edit-form";
 import { EventLog } from "./event-log";
 import { DeleteButton } from "./delete-button";
@@ -20,12 +23,17 @@ export default async function AdminRsvpDetail({
   if (!authed) redirect("/admin");
 
   const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
   const db = getDb();
 
   const invite = await db.query.invites.findFirst({
     where: eq(invites.id, id),
+    extras: {
+      revision: rsvpRevision.as("revision"),
+      historyReady: splitHistoryAvailable.as("history_ready"),
+    },
     with: {
-      guests: true,
+      guests: { orderBy: (g, { desc, asc }) => [desc(g.isPrimary), asc(g.createdAt), asc(g.id)] },
       hotelBookings: true,
       events: {
         orderBy: (events, { desc }) => [desc(events.createdAt)],
@@ -47,6 +55,7 @@ export default async function AdminRsvpDetail({
 
   const data = {
     id: invite.id,
+    revision: invite.revision,
     maxGuests: invite.maxGuests,
     notes: invite.notes,
     address: invite.address,
@@ -106,7 +115,11 @@ export default async function AdminRsvpDetail({
 
         <Separator />
 
-        <EditForm invite={data} />
+        <EditForm
+          key={invite.guests.map((guest) => guest.id).join(",")}
+          invite={data}
+          canSplit={invite.historyReady && canSplitDecline(invite.guests)}
+        />
 
         <Separator />
 

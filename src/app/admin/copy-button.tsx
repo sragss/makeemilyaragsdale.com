@@ -15,11 +15,15 @@ export function CopyButton({
 
   return (
     <button
-      onClick={() => {
-        navigator.clipboard.writeText(url);
-        setCopied(true);
-        toast(`${label} copied`, { description: url });
-        setTimeout(() => setCopied(false), 1500);
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(url);
+          setCopied(true);
+          toast(`${label} copied`);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          toast.error(`Could not copy the ${label.toLowerCase()}. Select it and copy it manually.`);
+        }
       }}
       title={`Copy ${label.toLowerCase()}`}
       className="text-muted-foreground hover:text-foreground transition-colors cursor-pointer p-1"

@@ -1,41 +1,44 @@
 "use server";
 
-import { z } from "zod";
-import { EMAIL_REGEX } from "@/lib/constants";
-import { createRsvpGroup } from "@/lib/rsvp-store";
+import { createRsvpGroup, SubmissionConflictError } from "@/lib/rsvp-store";
+import { rsvpSchema, type RsvpSubmission } from "@/lib/rsvp-validation";
 
-const rsvpSchema = z.object({
-  submissionId: z.uuidv4(),
-  guests: z.array(z.object({
-    name: z.string().trim().min(1).max(300),
-    attendingFriday: z.boolean(),
-    attendingSaturday: z.boolean(),
-    email: z.string().trim().max(320).refine((value) => !value || EMAIL_REGEX.test(value)),
-    phone: z.string().trim().max(100),
-    mainCoursePreference: z.string().trim().max(100),
-    dietaryRestrictions: z.string().trim().max(2000),
-  }).refine((guest) =>
-    !(guest.attendingFriday || guest.attendingSaturday) || Boolean(guest.mainCoursePreference)
-  )).min(1).max(100),
-  hotelWillBook: z.boolean().optional(),
-});
-
-export async function submitRsvp(input: z.infer<typeof rsvpSchema>) {
-  const { submissionId, guests, hotelWillBook } = rsvpSchema.parse(input);
-  const inviteId = await createRsvpGroup({
-    id: submissionId,
-    source: "RSVP",
-    guestRows: guests.map((guest) => ({
-      ...guest,
-      email: guest.email || null,
-      phone: guest.phone || null,
-      mainCoursePreference: guest.mainCoursePreference || null,
-      dietaryRestrictions: guest.dietaryRestrictions || null,
-    })),
-    hotel: guests.some((guest) => guest.attendingFriday || guest.attendingSaturday) &&
-      hotelWillBook !== undefined
-      ? { willBook: hotelWillBook }
-      : undefined,
-  });
-  return { success: true, inviteId };
+export async function submitRsvp(input: RsvpSubmission) {
+  const result = rsvpSchema.safeParse(input);
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    return {
+      success: false as const,
+      error: issue.code === "custom" || issue.code === "too_small"
+        ? issue.message
+        : "Check the guest details and try again.",
+    };
+  }
+  const { submissionId, guests, hotelWillBook } = result.data;
+  const attending = guests.some((g) => g.attendingFriday || g.attendingSaturday);
+  try {
+    const inviteId = await createRsvpGroup({
+      id: submissionId,
+      source: "RSVP",
+      guestRows: guests.map((guest) => {
+        const coming = guest.attendingFriday || guest.attendingSaturday;
+        return {
+          ...guest,
+          email: guest.email || null,
+          phone: guest.phone || null,
+          mainCoursePreference: guest.attendingSaturday ? guest.mainCoursePreference : null,
+          dietaryRestrictions: coming ? guest.dietaryRestrictions || null : null,
+        };
+      }),
+      hotel: attending ? { willBook: hotelWillBook } : undefined,
+    });
+    return { success: true as const, inviteId };
+  } catch (error) {
+    if (error instanceof SubmissionConflictError) {
+      return { success: false as const, error: "We may already have this reply. Please contact Sam or Emily to confirm or change it." };
+    }
+    // Database errors may contain names, meals and allergy information.
+    console.error("Could not confirm RSVP submission.");
+    return { success: false as const, error: "We couldn’t confirm your RSVP. Your details are still here. Please try again." };
+  }
 }

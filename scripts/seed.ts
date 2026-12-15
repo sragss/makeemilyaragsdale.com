@@ -1,91 +1,39 @@
-import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-http";
-import { randomUUID } from "crypto";
-import { invites, guests, hotelBookings, inviteEvents } from "../src/db/schema";
+import { neon } from "@neondatabase/serverless";
 
-const FORCE = process.argv.includes("--force");
-
-// Seeding wipes every invite, guest, hotel booking, and event row. Real RSVPs
-// arrive with an RSVP- key (public form) or ADMIN- key (admin "+ New RSVP");
-// seed rows use SEED-. Finding any of the former means this is the live
-// database, not a dev one.
-async function assertSafeToSeed(sql: NeonQueryFunction<false, false>) {
-  const [row] = (await sql`
-    SELECT COUNT(*)::int AS real_rsvps FROM invites
-    WHERE code LIKE 'RSVP-%' OR code LIKE 'ADMIN-%'
-  `) as { real_rsvps: number }[];
-
-  if (row.real_rsvps === 0) return;
-
-  if (FORCE) {
-    console.warn(
-      `WARNING: --force given, deleting ${row.real_rsvps} real RSVP(s).\n`
-    );
-    return;
-  }
-
-  console.error(
-    `Refusing to seed: found ${row.real_rsvps} real RSVP(s) in this database.\n` +
-      `Seeding DELETES every invite, guest, hotel booking, and event row, and\n` +
-      `RSVPs are not recoverable — the admin only ever soft-deletes them.\n\n` +
-      `Check that DATABASE_URL points at a dev database. To wipe anyway:\n` +
-      `  pnpm db:seed -- --force\n`
-  );
-  process.exit(1);
-}
-
+// Only seed an empty database. A transaction lock serializes concurrent runs
+// and a single statement creates complete groups or writes nothing.
 async function seed() {
   const sql = neon(process.env.DATABASE_URL!);
-  const db = drizzle(sql);
-
-  await assertSafeToSeed(sql);
-
-  // Clear existing data (order matters for FK constraints)
-  await db.delete(inviteEvents);
-  await db.delete(hotelBookings);
-  await db.delete(guests);
-  await db.delete(invites);
-
-  const testData = [
-    {
-      maxGuests: 2,
-      notes: "The happy couple's test RSVP",
-      guestNames: ["Sam Ragsdale", "Emily Devery"],
-    },
-    {
-      maxGuests: 2,
-      notes: "Close friends",
-      guestNames: ["John Smith", "Jane Smith"],
-    },
-    {
-      maxGuests: 1,
-      notes: "Solo RSVP",
-      guestNames: ["Alex Jones"],
-    },
-  ];
-
-  for (const data of testData) {
-    const [inserted] = await db
-      .insert(invites)
-      .values({
-        internalKey: `SEED-${randomUUID()}`,
-        maxGuests: data.maxGuests,
-        notes: data.notes,
-      })
-      .returning();
-
-    await db.insert(guests).values(
-      data.guestNames.map((name, i) => ({
-        inviteId: inserted.id,
-        name,
-        isPrimary: i === 0,
-      }))
-    );
-
-    console.log(`  ${data.guestNames.join(" & ")}`);
-  }
-
-  console.log("\nSeeded 3 RSVPs");
+  const [, added] = await sql.transaction([
+    sql`LOCK TABLE invites, guests, hotel_bookings, invite_events, address_submissions, follow_ups
+        IN SHARE ROW EXCLUSIVE MODE NOWAIT`,
+    sql`
+      WITH examples(code, names) AS (
+        VALUES ('SEED-couple', ARRAY['Sam Ragsdale', 'Emily Devery']),
+               ('SEED-friends', ARRAY['John Smith', 'Jane Smith']),
+               ('SEED-solo', ARRAY['Alex Jones'])
+      ), created AS (
+        INSERT INTO invites (code, max_guests, notes)
+        SELECT code, cardinality(names), 'Test RSVP' FROM examples
+        WHERE NOT EXISTS (SELECT FROM invites)
+          AND NOT EXISTS (SELECT FROM guests)
+          AND NOT EXISTS (SELECT FROM hotel_bookings)
+          AND NOT EXISTS (SELECT FROM invite_events)
+          AND NOT EXISTS (SELECT FROM address_submissions)
+          AND NOT EXISTS (SELECT FROM follow_ups)
+        RETURNING id, code
+      )
+      INSERT INTO guests (invite_id, name, is_primary)
+      SELECT created.id, member.name, member.position = 1
+      FROM created JOIN examples USING (code)
+      CROSS JOIN LATERAL unnest(examples.names) WITH ORDINALITY AS member(name, position)
+      RETURNING id
+    `,
+  ]);
+  console.log(added.length ? "Seeded three test RSVPs." : "Skipped seeding because wedding records already exist.");
 }
 
-seed().catch(console.error);
+seed().catch(() => {
+  console.error("Could not seed the database. Check the connection and schema.");
+  process.exitCode = 1;
+});

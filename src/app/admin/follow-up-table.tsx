@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -14,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import {
   addFollowUp,
-  deleteFollowUp,
   setFollowUpResolved,
 } from "./follow-up-actions";
 
@@ -30,15 +30,26 @@ export function FollowUpTable({ rows }: { rows: FollowUpRow[] }) {
   const [note, setNote] = useState("");
   const [showResolved, setShowResolved] = useState(false);
   const [pending, startTransition] = useTransition();
+  const requestId = useRef<string | null>(null);
 
   const visible = showResolved ? rows : rows.filter((r) => !r.resolved);
 
   function handleAdd() {
-    if (!name.trim()) return;
+    if (pending || !name.trim()) return;
     startTransition(async () => {
-      await addFollowUp(name, note);
-      setName("");
-      setNote("");
+      try {
+        requestId.current ??= crypto.randomUUID();
+        const result = await addFollowUp(requestId.current, name, note);
+        if (result.error) {
+          toast.error(result.error);
+          return;
+        }
+        requestId.current = null;
+        setName("");
+        setNote("");
+      } catch {
+        toast.error("Could not confirm the follow-up. Try again.");
+      }
     });
   }
 
@@ -52,16 +63,28 @@ export function FollowUpTable({ rows }: { rows: FollowUpRow[] }) {
 
       <div className="flex flex-wrap gap-2">
         <Input
+          aria-label="Follow-up name"
+          maxLength={300}
+          disabled={pending}
           placeholder="Name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            requestId.current = null;
+            setName(e.target.value);
+          }}
           onKeyDown={(e) => e.key === "Enter" && handleAdd()}
           className="w-56"
         />
         <Input
+          aria-label="Follow-up note"
+          maxLength={2000}
+          disabled={pending}
           placeholder="What needs following up?"
           value={note}
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => {
+            requestId.current = null;
+            setNote(e.target.value);
+          }}
           onKeyDown={(e) => e.key === "Enter" && handleAdd()}
           className="flex-1 min-w-48"
         />
@@ -107,26 +130,20 @@ export function FollowUpTable({ rows }: { rows: FollowUpRow[] }) {
                 <TableCell className="text-right align-top whitespace-nowrap">
                   <button
                     type="button"
+                    disabled={pending}
                     onClick={() =>
                       startTransition(async () => {
-                        await setFollowUpResolved(row.id, !row.resolved);
+                        try {
+                          const result = await setFollowUpResolved(row.id, !row.resolved);
+                          if (result.error) toast.error(result.error);
+                        } catch {
+                          toast.error("Could not update the follow-up. Try again.");
+                        }
                       })
                     }
                     className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                   >
                     {row.resolved ? "Reopen" : "Mark resolved"}
-                  </button>
-                  <span className="mx-2 text-muted-foreground/40">·</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startTransition(async () => {
-                        await deleteFollowUp(row.id);
-                      })
-                    }
-                    className="text-xs text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
-                  >
-                    Remove
                   </button>
                 </TableCell>
               </TableRow>

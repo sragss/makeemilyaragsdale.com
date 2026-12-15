@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AdminTable, type InviteRow } from "./admin-table";
 import { AwaitingTable, type AwaitingRow } from "./awaiting-table";
 import { FollowUpTable, type FollowUpRow } from "./follow-up-table";
+import { attendanceStatus, peopleInGuestRow } from "./attendance";
 
 type View =
   | "rsvps"
@@ -11,6 +12,7 @@ type View =
   | "expectedNo"
   | "declined"
   | "awaiting"
+  | "partial"
   | "followUp";
 
 const EXPECTED_NOTE =
@@ -23,7 +25,10 @@ const DECLINED_NOTE =
   "Told us they cannot make it. Nothing left to chase here. Not counted in the projected headcount.";
 
 const AWAITING_NOTE =
-  "Invited, no RSVP, and no read on them yet — everyone here still needs chasing. People you have marked coming or not coming have moved to their own tabs.";
+  "No reply matched these mailing labels. Check for spelling differences and nicknames before contacting anyone.";
+
+const REVIEW_NOTE =
+  "Check these mailing labels before following up. The projected headcount excludes estimates for these households.";
 
 export function AdminViews({
   invites,
@@ -36,32 +41,35 @@ export function AdminViews({
 }) {
   const [view, setView] = useState<View>("rsvps");
 
-  const expected = awaiting.filter((r) => r.status === "yes");
+  const review = awaiting.filter((r) => r.reviewReason);
+  const whole = awaiting.filter((r) => !r.reviewReason);
+  const expected = whole.filter((r) => r.status === "yes");
   // Two separate reads on a no: "probably not" still deserves a nudge,
   // a regretful decline is settled.
-  const expectedNo = awaiting.filter((r) => r.status === "likely_no");
-  const declinedByHand = awaiting.filter((r) => r.status === "no");
-  const unknown = awaiting.filter((r) => r.status === "unknown");
+  const expectedNo = whole.filter((r) => r.status === "likely_no");
+  const declinedByHand = whole.filter((r) => r.status === "no");
+  const unknown = whole.filter((r) => r.status === "unknown");
 
-  // A decline that came through the form belongs with the other regrets, not
-  // in the RSVPs tab — that tab is for people we are counting on. A group
-  // where somebody is still coming stays put.
-  const declinedRsvps = invites.filter(
-    (inv) =>
-      inv.guests.length > 0 &&
-      inv.guests.every(
-        (g) => g.attendingFriday === false && g.attendingSaturday === false
-      )
-  );
-  const declinedIds = new Set(declinedRsvps.map((inv) => inv.id));
-  const activeRsvps = invites.filter((inv) => !declinedIds.has(inv.id));
+  // Each person in a mixed household belongs on their own status tab.
+  // Deleting a partial row would silently remove the rest of the household.
+  function rowsForStatus(declined: boolean) {
+    return invites.flatMap((invite) => {
+      const guests = invite.guests.filter(
+        (guest) => (attendanceStatus(guest) === "declined") === declined
+      );
+      if (!guests.length) return [];
+      return [{ ...invite, guests, partial: guests.length !== invite.guests.length }];
+    });
+  }
+  const declinedRsvps = rowsForStatus(true);
+  const activeRsvps = rowsForStatus(false);
 
   // Counts are people, not groups — a single RSVP or address line can cover a
   // couple or a whole family.
   const people = (rows: AwaitingRow[]) =>
     rows.reduce((n, row) => n + row.people, 0);
   const guestsIn = (rows: InviteRow[]) =>
-    rows.reduce((n, inv) => n + inv.guests.length, 0);
+    rows.flatMap((inv) => inv.guests).reduce((n, guest) => n + peopleInGuestRow(guest), 0);
   const rsvpPeople = guestsIn(activeRsvps);
   const declinedPeople = guestsIn(declinedRsvps) + people(declinedByHand);
 
@@ -88,6 +96,7 @@ export function AdminViews({
         {tab("expectedNo", "Expected no", people(expectedNo))}
         {tab("declined", "Regretfully declined", declinedPeople)}
         {tab("awaiting", "Awaiting RSVP", people(unknown))}
+        {review.length > 0 && tab("partial", "Check households", review.length)}
         {tab(
           "followUp",
           "Follow up",
@@ -133,6 +142,9 @@ export function AdminViews({
       )}
       {view === "awaiting" && (
         <AwaitingTable rows={unknown} note={AWAITING_NOTE} />
+      )}
+      {view === "partial" && (
+        <AwaitingTable rows={review} note={REVIEW_NOTE} showStatus />
       )}
       {view === "followUp" && <FollowUpTable rows={followUps} />}
     </div>

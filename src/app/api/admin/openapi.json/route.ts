@@ -48,7 +48,7 @@ const spec = {
       Event: {
         type: "object",
         properties: {
-          type: { type: "string", enum: ["view", "belmond_click"] },
+          type: { type: "string", enum: ["view", "belmond_click", "address_view", "address_submit"] },
           ip: { type: ["string", "null"] },
           createdAt: { type: "string", format: "date-time" },
         },
@@ -154,7 +154,8 @@ const spec = {
                     required: ["action", "guestNames"],
                     properties: {
                       action: { type: "string", const: "create" },
-                      guestNames: { type: "array", items: { type: "string" }, minItems: 1 },
+                      guestNames: { type: "array", items: { type: "string", minLength: 1, maxLength: 300 }, minItems: 1, maxItems: 100 },
+                      submissionId: { type: "string", format: "uuid", description: "Optional UUID v4. Reuse it when retrying the same create request." },
                       address: { type: "string" },
                       notes: { type: "string" },
                     },
@@ -239,6 +240,7 @@ const spec = {
           "400": { description: "Bad request", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
           "401": { description: "Unauthorized", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
           "404": { description: "Not found", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+          "409": { description: "Request conflicts with existing RSVP data", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
         },
       },
     },

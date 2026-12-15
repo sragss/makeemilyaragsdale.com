@@ -29,6 +29,7 @@ EVENTS: Two events — Friday pool party (Feb 26) and Saturday wedding (Feb 27).
 MAIN COURSE: mainCoursePreference is a string. The RSVP form offers Beef, Chicken, Fish, Vegetarian; any other value (including Pork, which earlier guests could pick) is possible and must be preserved.
 
 SAFETY:
+- Add a new UUID v4 "submissionId" to each create. Reuse it on a retry with the same details.
 - Delete requires "confirm":true — it soft-deletes only (recoverable)
 - Everyone can book the hotel; there is no hotel eligibility flag
 - Guest lookup: use "inviteId"+"guestName" (case-insensitive) or "guestId"
@@ -40,11 +41,13 @@ export function AgentPrompt() {
 
   return (
     <div className="border border-border rounded-sm">
-      <button
-        onClick={() => setOpen(!open)}
-        className="flex items-center justify-between w-full px-3 py-2 cursor-pointer group"
-      >
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between px-3 py-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="group flex items-center gap-2 text-left cursor-pointer"
+        >
           <motion.div
             animate={{ rotate: open ? 90 : 0 }}
             transition={{ duration: 0.15 }}
@@ -54,14 +57,20 @@ export function AgentPrompt() {
           <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
             Agent Prompt — paste into your agent and it can administrate
           </span>
-        </div>
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            navigator.clipboard.writeText(AGENT_PROMPT);
-            setCopied(true);
-            toast("Agent prompt copied");
-            setTimeout(() => setCopied(false), 1500);
+        </button>
+        <button
+          type="button"
+          aria-label="Copy agent prompt"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(AGENT_PROMPT);
+              setCopied(true);
+              toast("Agent prompt copied");
+              setTimeout(() => setCopied(false), 1500);
+            } catch {
+              setOpen(true);
+              toast.error("Select the prompt below and copy it manually.");
+            }
           }}
           className="text-muted-foreground hover:text-foreground transition-colors p-1"
         >
@@ -70,8 +79,8 @@ export function AgentPrompt() {
           ) : (
             <Copy className="h-3.5 w-3.5" />
           )}
-        </div>
-      </button>
+        </button>
+      </div>
 
       <AnimatePresence initial={false}>
         {open && (

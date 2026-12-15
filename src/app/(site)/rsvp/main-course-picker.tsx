@@ -1,23 +1,19 @@
 "use client";
 
-const MAIN_COURSES = [
-  "Beef",
-  "Chicken",
-  "Fish",
-  "Vegetarian",
-] as const;
+import { MAIN_COURSES } from "@/lib/constants";
 
 export function MainCoursePicker({
   value,
   onChange,
+  id,
 }: {
   value: string;
   onChange: (value: string) => void;
   id: string;
 }) {
   return (
-    <div className="space-y-3">
-      <p className="font-edict text-[11px] font-medium uppercase tracking-[0.28em] text-garden-cream sm:text-[10px] sm:tracking-[0.36em]">
+    <div role="group" aria-labelledby={`${id}-label`} className="space-y-3">
+      <p id={`${id}-label`} className="font-edict text-[11px] font-medium uppercase tracking-[0.28em] text-garden-cream sm:text-[10px] sm:tracking-[0.36em]">
         Main course preference
         <span className="ml-1 text-garden-cream/70">*</span>
       </p>
@@ -26,6 +22,7 @@ export function MainCoursePicker({
           const selected = value === option;
           return (
             <button
+              id={option === MAIN_COURSES[0] ? id : undefined}
               key={option}
               type="button"
               aria-pressed={selected}

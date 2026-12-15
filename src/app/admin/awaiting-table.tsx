@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import {
   Table,
   TableBody,
@@ -15,6 +16,9 @@ import { Input } from "@/components/ui/input";
 export interface AwaitingRow {
   id: string;
   name: string;
+  household?: string;
+  reviewReason?: string;
+  candidates?: { id: string; name: string }[];
   /** How many people this household line covers. */
   people: number;
   /** Hand-set read on them: no idea yet, coming, probably not, or not. */
@@ -48,7 +52,7 @@ export function AwaitingTable({
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) =>
-      [r.name, r.email, r.phone, r.address].some((f) =>
+      [r.name, r.household ?? "", r.email, r.phone, r.address, ...(r.candidates ?? []).map((c) => c.name)].some((f) =>
         f.toLowerCase().includes(q)
       )
     );
@@ -57,6 +61,7 @@ export function AwaitingTable({
   return (
     <div className="space-y-3">
       <Input
+        aria-label="Search households"
         placeholder="Search name, email, phone, address..."
         value={search}
         onChange={(e) => setSearch(e.target.value)}
@@ -81,13 +86,24 @@ export function AwaitingTable({
           <TableBody>
             {filtered.map((row) => (
               <TableRow key={row.id}>
-                <TableCell className="text-sm">
+                <TableCell className="min-w-48 whitespace-normal text-sm">
                   {row.name}
+                  {row.household && (
+                    <p className="text-xs text-muted-foreground">From {row.household}</p>
+                  )}
                   {showStatus && STATUS_LABELS[row.status] && (
                     <Badge variant="outline" className="ml-2 text-xs">
-                      {STATUS_LABELS[row.status]}
+                      {row.reviewReason && "Household estimate · "}{STATUS_LABELS[row.status]}
                     </Badge>
                   )}
+                  {row.reviewReason && (
+                    <p className="mt-1 text-xs text-muted-foreground">{row.reviewReason}</p>
+                  )}
+                  {row.candidates?.map((candidate) => (
+                    <Link key={candidate.id} href={`/admin/rsvp/${candidate.id}`} className="block text-xs underline">
+                      Review {candidate.name}
+                    </Link>
+                  ))}
                 </TableCell>
                 <TableCell>
                   <div className="space-y-0.5 text-xs text-muted-foreground">

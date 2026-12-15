@@ -1,7 +1,5 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-
 export function AttendToggle({
   attending,
   onChange,
@@ -10,7 +8,7 @@ export function AttendToggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div role="group" aria-label="Reply" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       <ReplyChoice
         selected={attending}
         onClick={() => onChange(true)}
@@ -39,23 +37,15 @@ function ReplyChoice({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`relative min-h-14 overflow-hidden border bg-garden-cream px-4 py-4 text-left text-garden-moss transition-colors sm:py-3 ${
+      className={`flex min-h-14 items-center gap-3 border px-4 py-4 text-left transition-colors sm:py-3 ${
         selected
-          ? "border-garden-moss"
-          : "border-garden-cream hover:bg-garden-cream/90"
+          ? "border-garden-moss bg-garden-moss text-garden-cream"
+          : "border-garden-cream bg-garden-cream text-garden-moss hover:bg-garden-cream/90"
       }`}
     >
-      <AnimatePresence>
-        {selected && (
-          <motion.span
-            initial={{ scaleX: 0, opacity: 0 }}
-            animate={{ scaleX: 1, opacity: 1 }}
-            exit={{ scaleX: 0, opacity: 0 }}
-            className="absolute inset-x-3 bottom-2 h-px bg-current/45"
-            transition={{ duration: 0.2, ease: "easeOut" }}
-          />
-        )}
-      </AnimatePresence>
+      <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full border border-current/70">
+        {selected && <span className="size-2 rounded-full bg-current" />}
+      </span>
       <span className="relative block font-edict text-[13px] uppercase tracking-[0.2em] sm:text-[12px] sm:tracking-[0.24em]">
         {label}
       </span>

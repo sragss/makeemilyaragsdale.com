@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Trash2, Check, X } from "lucide-react";
 import { deleteRsvp } from "./rsvp/[id]/actions";
+import { toast } from "sonner";
 
 export function InviteTrashButton({
   inviteId,
@@ -15,13 +16,18 @@ export function InviteTrashButton({
   if (confirming) {
     return (
       <div className="flex items-center gap-1">
+        <span className="text-xs text-destructive">Delete group?</span>
         <button
           type="button"
           title="Delete RSVP"
           disabled={isPending}
           onClick={() =>
             startTransition(async () => {
-              await deleteRsvp(inviteId);
+              try {
+                await deleteRsvp(inviteId);
+              } catch {
+                toast.error("Could not delete this RSVP. Try again.");
+              }
             })
           }
           className="rounded p-1 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"

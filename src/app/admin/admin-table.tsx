@@ -20,9 +20,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { InviteTrashButton } from "./invite-trash-button";
+import { attendanceStatus } from "./attendance";
 
 export interface InviteRow {
   id: string;
+  partial?: boolean;
   guests: {
     id: string;
     name: string;
@@ -42,12 +44,6 @@ export interface InviteRow {
 
 type SortKey = "name";
 
-const STATUS_OPTIONS = [
-  { value: "attending", label: "Attending" },
-  { value: "declined", label: "Declined" },
-  { value: "pending", label: "Pending" },
-] as const;
-
 const HOTEL_OPTIONS = [
   { value: "booking", label: "Booking" },
   { value: "booked", label: "Booked" },
@@ -60,14 +56,17 @@ const HOTEL_LABELS: Record<string, string> = {
   declined_hotel: "Declined",
 };
 
-
-
 export function AdminTable({ invites }: { invites: InviteRow[] }) {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<Set<string>>(new Set());
   const [filterHotel, setFilterHotel] = useState<Set<string>>(new Set());
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortAsc, setSortAsc] = useState(true);
+  const statuses = new Set(invites.flatMap((inv) => inv.guests.map(attendanceStatus)));
+  const statusOptions = [
+    { value: "attending", label: "Attending" },
+    { value: "pending", label: "Pending" },
+  ];
 
   function toggleFilter(
     current: Set<string>,
@@ -91,7 +90,7 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
 
   const activeFilters: { label: string; clear: () => void }[] = [];
   for (const v of filterStatus) {
-    const opt = STATUS_OPTIONS.find((o) => o.value === v);
+    const opt = statusOptions.find((o) => o.value === v);
     if (opt)
       activeFilters.push({
         label: `Status: ${opt.label}`,
@@ -108,11 +107,12 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
     let result = invites;
 
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       result = result.filter((inv) => {
         return inv.guests.some(
           (g) =>
             g.name.toLowerCase().includes(q) ||
+            g.plusOneName?.toLowerCase().includes(q) ||
             g.email?.toLowerCase().includes(q) ||
             g.phone?.includes(q)
         );
@@ -120,24 +120,16 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
     }
 
     if (filterStatus.size > 0) {
-      result = result.filter((inv) => {
-        const guestStatuses = inv.guests.map((g) => {
-          if (g.attendingFriday || g.attendingSaturday) return "attending";
-          if (g.attendingFriday === false && g.attendingSaturday === false) return "declined";
-          return "pending";
-        });
-        if (filterStatus.has("attending") && guestStatuses.includes("attending")) return true;
-        if (filterStatus.has("declined") && guestStatuses.every((s) => s === "declined")) return true;
-        if (filterStatus.has("pending") && guestStatuses.includes("pending")) return true;
-        return false;
-      });
+      result = result.filter((inv) =>
+        inv.guests.some((guest) => filterStatus.has(attendanceStatus(guest)))
+      );
     }
 
     if (filterHotel.size > 0) {
       result = result.filter((inv) => {
         if (filterHotel.has("booking") && inv.hotelBooking?.willBook === true && !inv.hotelBooking?.bookingComplete) return true;
         if (filterHotel.has("booked") && inv.hotelBooking?.bookingComplete === true) return true;
-        if (filterHotel.has("declined_hotel") && inv.hotelBooking?.willBook === false) return true;
+        if (filterHotel.has("declined_hotel") && inv.hotelBooking?.willBook === false && !inv.hotelBooking.bookingComplete) return true;
         return false;
       });
     }
@@ -170,6 +162,7 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
       {/* Search + Filter button */}
       <div className="flex gap-2">
         <Input
+          aria-label="Search RSVP guests"
           placeholder="Search guests, email, phone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -187,13 +180,17 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
             )}
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 space-y-4">
-            <FilterSection
-              label="Status"
-              options={STATUS_OPTIONS}
-              selected={filterStatus}
-              onToggle={(v) => toggleFilter(filterStatus, setFilterStatus, v)}
-            />
-            <Separator />
+            {(statuses.size > 1 || filterStatus.size > 0) && (
+              <>
+                <FilterSection
+                  label="Status"
+                  options={statusOptions}
+                  selected={filterStatus}
+                  onToggle={(v) => toggleFilter(filterStatus, setFilterStatus, v)}
+                />
+                <Separator />
+              </>
+            )}
             <FilterSection
               label="Hotel"
               options={HOTEL_OPTIONS}
@@ -228,6 +225,7 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
             >
               {f.label}
               <button
+                aria-label={`Remove ${f.label} filter`}
                 onClick={f.clear}
                 className="ml-0.5 hover:text-foreground text-muted-foreground cursor-pointer"
               >
@@ -244,126 +242,83 @@ export function AdminTable({ invites }: { invites: InviteRow[] }) {
         {search && ` matching \u201c${search}\u201d`}
       </p>
 
-      <div className="overflow-x-auto scrollbar-none">
-      <Table className="min-w-[620px]">
-        <TableHeader>
-          <TableRow>
-            <TableHead
-              className="cursor-pointer select-none"
-              onClick={() => toggleSort("name")}
-            >
-              Guests{sortIndicator("name")}
+      <Table className="max-md:block">
+        <TableHeader className="max-md:block">
+          <TableRow className="max-md:block">
+            <TableHead aria-sort={sortAsc ? "ascending" : "descending"}>
+              <button type="button" className="cursor-pointer" onClick={() => toggleSort("name")}>
+                Guests{sortIndicator("name")}
+              </button>
             </TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Hotel</TableHead>
-            <TableHead>Contact</TableHead>
-            <TableHead className="w-10"></TableHead>
+            <TableHead className="max-md:hidden">Status</TableHead>
+            <TableHead className="max-md:hidden">Contact &amp; meal</TableHead>
+            <TableHead className="max-md:hidden">Hotel</TableHead>
+            <TableHead className="w-10 max-md:hidden"><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
-          {filtered.map((invite) => (
-            <TableRow key={invite.id}>
-              <TableCell>
-                <div className="space-y-0.5">
+        {filtered.map((invite) => (
+          <TableBody key={invite.id} className="border-b last:border-b-0 max-md:block max-md:py-3">
+            {invite.guests.map((guest, index) => (
+              <TableRow key={guest.id} className="border-0 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-baseline">
+                <TableCell className="wrap-anywhere whitespace-normal max-md:py-1">
                   <Link
                     href={`/admin/rsvp/${invite.id}`}
                     className="block underline-offset-4 decoration-muted-foreground/50 transition-colors hover:underline"
                   >
-                    {invite.guests.map((g) => (
-                      <span key={g.id} className="block text-sm">
-                        {g.name}
-                        {g.plusOneName && (
-                          <span className="text-muted-foreground">
-                            {" "}
-                            + {g.plusOneName}
-                          </span>
-                        )}
-                      </span>
-                    ))}
-                  </Link>
-                </div>
-              </TableCell>
-              <TableCell>
-                {invite.guests.map((g) => (
-                  <div key={g.id}>
-                    {(g.attendingFriday || g.attendingSaturday) ? (
-                      <Badge variant="secondary" className="text-xs">
-                        {g.attendingFriday && g.attendingSaturday
-                          ? "Fri+Sat"
-                          : g.attendingSaturday
-                            ? "Sat"
-                            : "Fri"}
-                      </Badge>
-                    ) : g.attendingFriday === false && g.attendingSaturday === false ? (
-                      <Badge variant="outline" className="text-xs">
-                        No
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className="text-xs text-muted-foreground"
-                      >
-                        Pending
-                      </Badge>
+                    {guest.name}
+                    {guest.plusOneName && (
+                      <span className="text-muted-foreground"> + {guest.plusOneName}</span>
                     )}
-                  </div>
-                ))}
-              </TableCell>
-              <TableCell>
-                {invite.hotelBooking?.willBook === true ? (
-                  invite.hotelBooking.bookingComplete ? (
-                    <Badge variant="secondary" className="text-xs">
-                      Booked
-                    </Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-xs">
-                      Booking
-                    </Badge>
-                  )
-                ) : invite.hotelBooking?.willBook === false ? (
-                  <span className="text-xs text-muted-foreground">
-                    Declined
-                  </span>
-                ) : (
-                  <span className="text-xs text-muted-foreground">
-                    Pending
-                  </span>
+                    {index === 0 && invite.partial && (
+                      <span className="block text-xs text-muted-foreground">View full group</span>
+                    )}
+                  </Link>
+                </TableCell>
+                <TableCell className="max-md:py-1 max-md:text-right">
+                  <Badge variant={attendanceStatus(guest) === "attending" ? "secondary" : "outline"} className="text-xs">
+                    {guest.attendingFriday && guest.attendingSaturday ? "Fri+Sat"
+                      : guest.attendingSaturday ? "Sat" : guest.attendingFriday ? "Fri"
+                      : attendanceStatus(guest) === "declined" ? "No" : "Pending"}
+                  </Badge>
+                </TableCell>
+                <TableCell className="wrap-anywhere whitespace-normal text-xs text-muted-foreground max-md:col-span-2 max-md:pt-0 max-md:empty:hidden">
+                  {guest.email && <span>{guest.email}</span>}
+                  {guest.email && guest.phone && <span> / </span>}
+                  {guest.phone && <span>{guest.phone}</span>}
+                  {guest.mainCoursePreference && <span className="block">Meal · {guest.mainCoursePreference}</span>}
+                  {guest.dietaryRestrictions && <span className="block">Diet · {guest.dietaryRestrictions}</span>}
+                </TableCell>
+                {index === 0 && (
+                  <>
+                    <TableCell rowSpan={invite.guests.length} className="align-top text-xs text-muted-foreground max-md:hidden">
+                      {hotelLabel(invite.hotelBooking)}
+                    </TableCell>
+                    <TableCell rowSpan={invite.guests.length} className="align-top max-md:hidden">
+                      {!invite.partial && <InviteTrashButton inviteId={invite.id} />}
+                    </TableCell>
+                  </>
                 )}
-              </TableCell>
-              <TableCell>
-                <div className="space-y-0.5">
-                  {invite.guests.map((g) => (
-                    <div
-                      key={g.id}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {g.email && <span>{g.email}</span>}
-                      {g.email && g.phone && <span> / </span>}
-                      {g.phone && <span>{g.phone}</span>}
-                      {g.mainCoursePreference && (
-                        <span className="block text-muted-foreground/70">
-                          Meal: {g.mainCoursePreference}
-                        </span>
-                      )}
-                      {g.dietaryRestrictions && (
-                        <span className="block text-muted-foreground/60">
-                          Diet: {g.dietaryRestrictions}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </TableCell>
-              <TableCell>
-                <InviteTrashButton inviteId={invite.id} />
+              </TableRow>
+            ))}
+            <TableRow className="md:hidden max-md:block">
+              <TableCell colSpan={5} className="block px-2 py-1 text-xs text-muted-foreground">
+                <Link href={`/admin/rsvp/${invite.id}`} className="flex justify-between gap-2">
+                  <span>Hotel · {hotelLabel(invite.hotelBooking)}</span>
+                  <span className="underline underline-offset-2">Open group</span>
+                </Link>
               </TableCell>
             </TableRow>
-          ))}
-        </TableBody>
+          </TableBody>
+        ))}
       </Table>
-      </div>
     </div>
   );
+}
+
+function hotelLabel(hotel: InviteRow["hotelBooking"]) {
+  if (hotel?.bookingComplete) return "Booked";
+  if (hotel?.willBook) return "Booking";
+  return hotel?.willBook === false ? "Declined" : "Pending";
 }
 
 function FilterSection({
@@ -384,6 +339,7 @@ function FilterSection({
         {options.map((opt) => (
           <button
             key={opt.value}
+            aria-pressed={selected.has(opt.value)}
             onClick={() => onToggle(opt.value)}
             className={`px-2 py-1 text-xs rounded-sm border transition-colors cursor-pointer ${
               selected.has(opt.value)

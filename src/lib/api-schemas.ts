@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { EMAIL_REGEX } from "./constants";
+import { guestNameKey, isCombinedName } from "./guest-name";
 
 // ── Shared types ──
 
@@ -42,9 +44,25 @@ export const RsvpWithEventsSchema = RsvpSchema.extend({
 
 // ── Request schemas ──
 
+export const GuestName = z.string().trim().min(1, "Enter a guest name.").max(300);
+export const GuestNames = z.array(GuestName).min(1).max(100).refine((names) => {
+  const normalized = names.map(guestNameKey);
+  return new Set(normalized).size === names.length;
+}, "Each guest needs a distinct name. Add a middle name or suffix if needed.");
+export const GuestEmail = z.string().trim().max(320).refine(
+  (value) => !value || EMAIL_REGEX.test(value),
+  "Enter a valid email address or leave it blank."
+).nullable();
+export const BookingValue = z.string().trim().refine(
+  (value) => !value || /^\d{1,12}(?:\.\d{1,2})?$/.test(value),
+  "Enter a nonnegative booking value with up to two decimal places."
+).nullable();
+
 export const CreateRsvpRequest = z.object({
   action: z.literal("create"),
-  guestNames: z.array(z.string().min(1)).min(1),
+  guestNames: GuestNames.refine((names) => !names.some(isCombinedName),
+    "Enter each guest in a separate name field."),
+  submissionId: z.uuidv4().optional(),
   address: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -52,16 +70,16 @@ export const CreateRsvpRequest = z.object({
 export const UpdateRsvpRequest = z.object({
   action: z.literal("update_rsvp"),
   id: z.string().uuid(),
-  maxGuests: z.number().int().positive().optional(),
+  maxGuests: z.int().min(1).max(2147483647).optional(),
   address: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
 });
 
 export const UpdateGuestFields = z.object({
-  name: z.string().optional(),
+  name: GuestName.optional(),
   attendingFriday: z.boolean().nullable().optional(),
   attendingSaturday: z.boolean().nullable().optional(),
-  email: z.string().nullable().optional(),
+  email: GuestEmail.optional(),
   phone: z.string().nullable().optional(),
   mainCoursePreference: z.string().nullable().optional(),
   dietaryRestrictions: z.string().nullable().optional(),
@@ -72,7 +90,7 @@ export const UpdateGuestRequest = UpdateGuestFields.extend({
   action: z.literal("update_guest"),
   guestId: z.string().uuid().optional(),
   inviteId: z.string().uuid().optional(),
-  guestName: z.string().optional(),
+  guestName: GuestName.optional(),
 });
 
 export const UpdateHotelRequest = z.object({
@@ -80,7 +98,7 @@ export const UpdateHotelRequest = z.object({
   id: z.string().uuid(),
   willBook: z.boolean().nullable().optional(),
   bookingComplete: z.boolean().optional(),
-  bookingValue: z.string().nullable().optional(),
+  bookingValue: BookingValue.optional(),
 });
 
 export const DeleteRsvpRequest = z.object({

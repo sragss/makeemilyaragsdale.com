@@ -2,22 +2,31 @@ import {
   pgTable,
   text,
   boolean,
+  check,
   integer,
+  index,
+  uniqueIndex,
   numeric,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 export const invites = pgTable("invites", {
   id: uuid("id").defaultRandom().primaryKey(),
   internalKey: text("code").notNull().unique(),
+  // Retain the historical flags when diffing the live schema. Neither is an
+  // eligibility check on current submissions.
+  hotelEligible: boolean("hotel_eligible").notNull().default(false),
+  philMode: boolean("phil_mode").notNull().default(false),
   maxGuests: integer("max_guests").notNull().default(2),
   notes: text("notes"),
   address: text("address"),
   deleted: boolean("deleted").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  check("invites_positive_capacity", sql`${table.maxGuests} > 0`),
+]);
 
 export const guests = pgTable("guests", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -35,7 +44,11 @@ export const guests = pgTable("guests", {
   plusOneName: text("plus_one_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("guests_invite_idx").on(table.inviteId),
+  check("guests_name_present", sql`${table.name} ~ '[^[:space:]]'`),
+  uniqueIndex("guests_one_primary").on(table.inviteId).where(sql`${table.isPrimary}`),
+]);
 
 export const inviteEvents = pgTable("invite_events", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -46,7 +59,9 @@ export const inviteEvents = pgTable("invite_events", {
   ip: text("ip"),
   userAgent: text("user_agent"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("invite_events_invite_idx").on(table.inviteId),
+]);
 
 export const inviteRelations = relations(invites, ({ many, one }) => ({
   guests: many(guests),
@@ -116,4 +131,6 @@ export const addressSubmissions = pgTable("address_submissions", {
   // "unknown" (no read on them yet), "yes", "likely_no", or "no".
   status: text("status").notNull().default("unknown"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  check("address_known_status", sql`${table.status} in ('unknown', 'yes', 'likely_no', 'no')`),
+]);

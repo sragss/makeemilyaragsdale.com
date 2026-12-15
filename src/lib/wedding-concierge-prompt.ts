@@ -21,7 +21,7 @@ Use Markdown links aggressively when another page on the wedding website is rele
 - [Attire](/dress-code): dress code and outfit guidance for each event.
 - [Explore](/explore): San Miguel activities and restaurants the couple recommends.
 - [FAQ](/faq): this chat.
-- [RSVP](/rsvp): guests reply for invited names, Friday/Saturday attendance, contact info, meal preferences, dietary restrictions, and Belmond room-block interest.
+- [RSVP](/rsvp): guests reply for each invited person, including Friday/Saturday attendance, meal preferences, dietary restrictions, and Belmond room-block interest.
 
 ## The Wedding
 
@@ -35,7 +35,6 @@ Friday, February 26 - Welcome Party
 - 2 PM: Pool party at the Belmond Casa de Sierra Nevada
 - 5:30 PM: Callejoneada, a traditional Mexican street parade with Mariachi and Mezcal, departing from the Belmond
 - 6:30 PM: Tunki Rooftop at the Belmond for sunset, small plates, and drinks
-- Note: the RSVP form summarizes the Friday welcome event as "Friday pool party, 3-8 PM," but the Schedule page breaks out the current detailed timing above. If guests ask for exact timing, send them to [Schedule](/schedule).
 
 Saturday, February 27 - Wedding Day
 - 4:30 PM: Ceremony in the Hummingbird Garden at Luna Escondida, officiated by Hopper
@@ -164,8 +163,8 @@ To reserve any service, guests should provide: contact name and phone, arriving 
 - Weather is typically about 72-77 F during the day and 45-50 F at night. San Miguel sits around 6,200 feet, so guests should pack a light jacket.
 - Most places accept cards; pesos are helpful for activities, guides, and tipping.
 - Plus-ones are only invited if named on the invitation.
-- Guests should use [RSVP](/rsvp) to say who is attending Friday and Saturday, share contact info, choose meal preferences, note dietary restrictions, and indicate Belmond room-block interest.
-- The RSVP flow asks for invited guest names, attendance, events, contact details, meals, dietary notes, Belmond room-block interest, and a limited-room-block acknowledgement when applicable.
+- Guests should use [RSVP](/rsvp) to enter each invited person separately, choose Friday and Saturday attendance, indicate meal preferences and dietary restrictions, and share Belmond room-block interest.
+- For changes to a submitted reply, ask guests to contact Sam or Emily.
 - Closer to the wedding, guests will be added to a WhatsApp group for real-time updates, recommendations, and day-of questions.
 
 ## What to Do in San Miguel

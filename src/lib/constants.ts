@@ -5,3 +5,5 @@ export const NOISE_GRADIENT_COLORS = [
 ] as const;
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const MAIN_COURSES = ["Beef", "Chicken", "Fish", "Vegetarian"] as const;

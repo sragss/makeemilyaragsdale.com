@@ -1,56 +1,63 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Trash2, Check, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { deleteAddressSubmission } from "./actions";
 
-export function DeleteSubmissionButton({
-  id,
-  name,
-}: {
-  id: string;
-  name: string;
-}) {
+export function DeleteSubmissionButton({ id, name }: { id: string; name: string }) {
   const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+
+  function archive() {
+    startTransition(async () => {
+      try {
+        const result = await deleteAddressSubmission(id);
+        if (!result.success) {
+          setError(result.error ?? "Please refresh the address list.");
+          return;
+        }
+        toast.success("Address archived.");
+      } catch {
+        setError("Couldn’t confirm the archive. Refresh the list before trying again.");
+      }
+    });
+  }
 
   if (confirming) {
     return (
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          title={`Delete ${name}`}
-          disabled={isPending}
-          onClick={() =>
-            startTransition(async () => {
-              await deleteAddressSubmission(id);
-            })
-          }
-          className="rounded p-1 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
-        >
-          <Check className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          title="Cancel"
-          disabled={isPending}
-          onClick={() => setConfirming(false)}
-          className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+      <div className="space-y-2 text-sm">
+        <p>Archive {name}’s address?</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => {
+              setError("");
+              setConfirming(false);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button type="button" variant="destructive" disabled={isPending} onClick={archive}>
+            {isPending ? "Archiving…" : "Archive"}
+          </Button>
+        </div>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
       </div>
     );
   }
 
   return (
-    <button
+    <Button
       type="button"
-      title={`Delete ${name}`}
+      variant="ghost"
+      aria-label={`Archive address for ${name}`}
       onClick={() => setConfirming(true)}
-      className="rounded p-1 text-muted-foreground transition-colors hover:text-destructive"
     >
-      <Trash2 className="h-3.5 w-3.5" />
-    </button>
+      Archive
+    </Button>
   );
 }

@@ -1,61 +1,49 @@
 "use server";
 
+import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { EMAIL_REGEX } from "@/lib/constants";
-import { addressSubmissions } from "@/db/schema";
+import { addressSubmissions as addresses } from "@/db/schema";
+import { validateAddress, type AddressSubmissionInput } from "./validation";
 
-export interface AddressSubmissionInput {
-  name: string;
-  email: string;
-  phone: string;
-  addressLine1: string;
-  addressLine2: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  country: string;
-}
-
-function trimAll(input: AddressSubmissionInput) {
-  return {
-    name: input.name.trim(),
-    email: input.email.trim(),
-    phone: input.phone.trim(),
-    addressLine1: input.addressLine1.trim(),
-    addressLine2: input.addressLine2.trim(),
-    city: input.city.trim(),
-    region: input.region.trim(),
-    postalCode: input.postalCode.trim(),
-    country: input.country.trim(),
-  };
-}
+export type { AddressSubmissionInput } from "./validation";
 
 export async function submitAddressEntry(input: AddressSubmissionInput) {
-  const data = trimAll(input);
+  const result = validateAddress(input);
+  if (!result.success) return result;
+  const data = result.data;
 
-  if (!data.name) throw new Error("Name is required");
-  if (!data.email || !EMAIL_REGEX.test(data.email)) {
-    throw new Error("A valid email is required");
+  // A second statement sees the first submitter's commit after the lock is released.
+  // Match the whole submission, including the apartment, so a retry cannot erase
+  // a correction or overwrite another household's delivery or follow-up status.
+  try {
+    const db = getDb();
+    await db.batch([
+      db.execute(sql`select pg_advisory_xact_lock(hashtext('address'), hashtext(lower(${data.email})))`),
+      db.execute(sql`
+        insert into ${addresses}
+          (name, email, phone, address_line_1, address_line_2, city, region, postal_code, country)
+        select ${data.name}, ${data.email}, ${data.phone},
+          ${data.addressLine1}, ${data.addressLine2 || null},
+          ${data.city}, ${data.region}, ${data.postalCode}, ${data.country}
+        where not exists (
+          select 1 from ${addresses}
+          where lower(trim(email)) = lower(${data.email})
+            and lower(trim(name)) = lower(${data.name})
+            and regexp_replace(phone, '[() .-]', '', 'g') =
+                regexp_replace(${data.phone}, '[() .-]', '', 'g')
+            and lower(trim(address_line_1)) = lower(${data.addressLine1})
+            and lower(trim(coalesce(address_line_2, ''))) = lower(${data.addressLine2})
+            and lower(trim(city)) = lower(${data.city})
+            and lower(trim(region)) = lower(${data.region})
+            and lower(trim(postal_code)) = lower(${data.postalCode})
+            and lower(trim(country)) = lower(${data.country})
+        )
+      `),
+    ]);
+  } catch {
+    // Drizzle errors can contain the full submitted address and contact details.
+    console.error("Failed to save an address submission.");
+    return { success: false as const, errors: {} };
   }
-  if (!data.phone) throw new Error("Phone is required");
-  if (!data.addressLine1) throw new Error("Street address is required");
-  if (!data.city) throw new Error("City is required");
-  if (!data.region) throw new Error("State / region is required");
-  if (!data.postalCode) throw new Error("Postal code is required");
-  if (!data.country) throw new Error("Country is required");
-
-  const db = getDb();
-  await db.insert(addressSubmissions).values({
-    name: data.name,
-    email: data.email,
-    phone: data.phone,
-    addressLine1: data.addressLine1,
-    addressLine2: data.addressLine2 || null,
-    city: data.city,
-    region: data.region,
-    postalCode: data.postalCode,
-    country: data.country,
-  });
-
-  return { success: true };
+  return { success: true as const };
 }
