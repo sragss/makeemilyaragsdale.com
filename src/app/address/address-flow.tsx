@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { useFormReady } from "@/lib/use-form-ready";
 import { submitAddressEntry } from "./actions";
 import {
   addressRequirements,
@@ -13,6 +14,7 @@ import {
 const retryMessage = "We couldn’t confirm your address was saved. Please try again.";
 
 export function AddressFlow() {
+  const ready = useFormReady();
   const [country, setCountry] = useState("United States");
   const [errors, setErrors] = useState<AddressErrors>({});
   const [submitError, setSubmitError] = useState("");
@@ -102,11 +104,12 @@ export function AddressFlow() {
           </p>
         </div>
       ) : (
-        <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} aria-busy={saving}>
+        <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} aria-busy={!ready || saving}>
           <h1 className="mb-7 text-center font-serif text-2xl font-light text-garden-cream">
             Mailing address
           </h1>
-          <fieldset disabled={saving} className="min-w-0 space-y-5">
+          <noscript>Enable JavaScript to save your mailing address.</noscript>
+          <fieldset disabled={!ready || saving} className="min-w-0 space-y-5">
             <InvitationInput
               id="contact-name"
               name="name"
@@ -192,10 +195,10 @@ export function AddressFlow() {
           <div className="mt-7 flex justify-center">
             <button
               type="submit"
-              disabled={saving}
+              disabled={!ready || saving}
               className="border border-garden-cream/80 bg-garden-cream px-8 py-3 font-serif text-sm font-semibold uppercase tracking-[0.22em] text-garden-moss transition-opacity focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-garden-cream disabled:opacity-60"
             >
-              {saving ? "Saving…" : "Save address"}
+              {!ready ? "Loading…" : saving ? "Saving…" : "Save address"}
             </button>
           </div>
         </form>

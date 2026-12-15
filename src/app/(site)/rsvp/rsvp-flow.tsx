@@ -7,6 +7,7 @@ import { CheckIcon, PlusIcon, XIcon } from "lucide-react";
 import { BotanicalConfetti } from "@/components/botanicals";
 import { SAndELogo } from "@/components/logos";
 import { guestNameKey, isCombinedName } from "@/lib/guest-name";
+import { useFormReady } from "@/lib/use-form-ready";
 import { submitRsvp } from "./actions";
 import { AttendToggle } from "./attend-toggle";
 import { DietaryPicker } from "./dietary-picker";
@@ -522,9 +523,11 @@ function StepControls({
   onBack: () => void;
 }) {
   const isFirstStep = currentStep === "details";
+  const ready = useFormReady();
 
   return (
     <div className="space-y-3 border-t border-garden-cream/25 pt-6">
+      <noscript>Enable JavaScript to send your RSVP.</noscript>
       <p
         aria-live="polite"
         id="rsvp-hint"
@@ -550,10 +553,10 @@ function StepControls({
         <button
           type="submit"
           aria-describedby={currentStepHint ? "rsvp-hint" : undefined}
-          disabled={submitting || changingStep}
+          disabled={!ready || submitting || changingStep}
           className="min-h-14 border border-[#d2cf53] bg-[#d2cf53] px-5 py-3 font-edict text-[13px] font-medium uppercase tracking-[0.24em] text-[#3f3e19] transition-colors hover:bg-transparent hover:text-[#d2cf53] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[#d2cf53] disabled:hover:text-[#3f3e19] sm:text-[12px]"
         >
-          {currentStepIsFinal
+          {!ready ? "Loading…" : currentStepIsFinal
             ? submitting
               ? "Submitting"
               : "Send reply"

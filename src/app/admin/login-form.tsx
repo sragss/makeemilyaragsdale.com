@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormReady } from "@/lib/use-form-ready";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +9,7 @@ import { adminLogin } from "./actions";
 import { useRouter } from "next/navigation";
 
 export function LoginForm() {
+  const ready = useFormReady();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -45,8 +47,8 @@ export function LoginForm() {
         />
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" disabled={loading} className="w-full">
-        {loading ? "Signing in…" : "Enter"}
+      <Button type="submit" disabled={!ready || loading} className="w-full">
+        {!ready ? "Loading…" : loading ? "Signing in…" : "Enter"}
       </Button>
     </form>
   );
