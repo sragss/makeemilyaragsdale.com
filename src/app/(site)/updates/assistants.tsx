@@ -1,27 +1,74 @@
 "use client";
 
+import { FileDown } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useState } from "react";
 import { guestContext, handoff } from "@/lib/guest-context";
 
 const query = encodeURIComponent(handoff);
+// Monochrome SVGs from Lobe Icons. See public/assistant-marks/LICENSE.txt.
 const services = [
-  ["ChatGPT", "https://chatgpt.com/?q="],
-  ["Gemini", "https://gemini.google.com/app?prompt="],
-  ["Claude", "https://claude.ai/new?q="],
+  { label: "ChatGPT", mark: "openai", href: "https://chatgpt.com/?q=" + query },
+  {
+    label: "Gemini",
+    mark: "gemini",
+    href: "https://gemini.google.com/app?prompt=" + query,
+  },
+  { label: "Claude", mark: "claude", href: "https://claude.ai/new?q=" + query },
+  { label: "Download SKILL.md", mark: null, href: "/SKILL.md" },
 ];
 
 export function Assistants({ compact = false }: { compact?: boolean }) {
   const [status, setStatus] = useState("");
   const links = (
-    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 underline underline-offset-4">
-      {services.map(([label, url]) => (
-        <a key={label} target="_blank" rel="noreferrer" href={url + query}>
-          {label} ↗
-        </a>
+    <div
+      role="group"
+      aria-label="Use the wedding guide"
+      className="flex items-center justify-center gap-2"
+    >
+      {services.map(({ label, mark, href }) => (
+        <Tooltip key={label}>
+          <TooltipTrigger
+            render={
+              <a
+                href={href}
+                aria-label={mark ? "Open in " + label : label}
+                target={mark ? "_blank" : undefined}
+                rel={mark ? "noreferrer" : undefined}
+                download={mark ? undefined : "SKILL.md"}
+                className={
+                  "group inline-flex size-11 items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+                  (compact
+                    ? "text-garden-cream hover:bg-garden-moss/45 hover:text-[#e2d649] focus-visible:bg-garden-moss focus-visible:outline-garden-cream"
+                    : "text-garden-moss hover:bg-garden-moss hover:text-garden-cream focus-visible:bg-garden-moss focus-visible:text-garden-cream focus-visible:outline-garden-moss")
+                }
+              >
+                {mark ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-6 bg-current motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-0.5"
+                    style={{
+                      mask:
+                        "url(/assistant-marks/" +
+                        mark +
+                        ".svg) center / contain no-repeat",
+                    }}
+                  />
+                ) : (
+                  <FileDown aria-hidden="true" size={22} strokeWidth={1.5} />
+                )}
+              </a>
+            }
+          />
+          <TooltipContent className="bg-garden-moss font-edict text-garden-cream [&_svg]:bg-garden-moss [&_svg]:fill-garden-moss">
+            {label}
+          </TooltipContent>
+        </Tooltip>
       ))}
-      <a href="/SKILL.md" download>
-        SKILL.md
-      </a>
     </div>
   );
   return (
@@ -34,7 +81,7 @@ export function Assistants({ compact = false }: { compact?: boolean }) {
     >
       {compact && links}
       <details className="mt-3">
-        <summary className="cursor-pointer underline underline-offset-4">
+        <summary className="cursor-pointer transition-opacity hover:opacity-80">
           {compact
             ? "Copy the full guide"
             : "Use the guide in your own AI chat"}
