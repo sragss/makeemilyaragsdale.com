@@ -491,7 +491,7 @@ export interface PromptInputMessage {
 }
 
 export type PromptInputProps = Omit<
-  HTMLAttributes<HTMLFormElement>,
+  ComponentProps<"form">,
   "onSubmit" | "onError"
 > & {
   // e.g., "image/*" or leave undefined for any

@@ -134,3 +134,15 @@ export const addressSubmissions = pgTable("address_submissions", {
 }, (table) => [
   check("address_known_status", sql`${table.status} in ('unknown', 'yes', 'likely_no', 'no')`),
 ]);
+
+// Append-only, intentionally independent of RSVP identity and room inventory.
+export const travelPlans = pgTable("travel_plans", {
+  id: uuid("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  arrival: text("arrival").notNull(),
+  departure: text("departure").notNull(),
+  hotel: text("hotel").notNull(),
+  introductions: boolean("introductions").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});

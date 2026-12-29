@@ -1,5 +1,9 @@
 "use client";
 
+import { useFormReady } from "@/lib/use-form-ready";
+
+import { Assistants } from "../updates/assistants";
+import { Poncho } from "@/components/poncho";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef } from "react";
@@ -88,6 +92,7 @@ function MessageSources({ message }: { message: UIMessage }) {
 }
 
 export function FAQChat() {
+  const ready = useFormReady();
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -136,6 +141,7 @@ export function FAQChat() {
 
   const renderPromptInput = (variant: "floating" | "inline") => (
     <PromptInput
+      method="post"
       className={cn(
         "overflow-hidden rounded-2xl border border-garden-moss/18 bg-[#3f3e19]/30 shadow-[0_24px_70px_rgba(28,17,9,0.16),0_2px_12px_rgba(28,17,9,0.06)] [&_[data-slot=input-group]]:flex-col [&_[data-slot=input-group]]:items-stretch [&_[data-slot=input-group]]:border-0 [&_[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group]]:shadow-none",
         variant === "floating"
@@ -153,7 +159,7 @@ export function FAQChat() {
               : "min-h-14 px-5 pt-4 text-[18px] md:text-[18px]"
           )}
           aria-label="Question for Poncho"
-          disabled={isBusy}
+          disabled={!ready || isBusy}
           placeholder={
             variant === "floating"
               ? "Have a question? Ask Poncho!"
@@ -170,6 +176,7 @@ export function FAQChat() {
         )}
       >
         <PromptInputSubmit
+          disabled={!ready}
           className={cn(
             "rounded-2xl bg-[#ada736] text-garden-cream shadow-[0_10px_22px_rgba(28,17,9,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#e2d649] hover:shadow-[0_14px_28px_rgba(28,17,9,0.2)] active:translate-y-0 active:scale-95 active:bg-[#e2d649] disabled:opacity-45 [&_svg]:transition-transform hover:[&_svg]:-translate-y-0.5",
             variant === "floating" ? "size-12" : "size-10"
@@ -232,14 +239,13 @@ export function FAQChat() {
           </Message>
         ))}
 
-        {status === "submitted" && (
-          <Message from="assistant" className="max-w-full">
-            <MessageContent className="font-serif text-[18px] text-garden-cream">
-              <Shimmer className="font-serif italic" duration={1.4}>
-                Poncho is checking the details...
-              </Shimmer>
-            </MessageContent>
-          </Message>
+        {isBusy && (
+          <div key="working" className="flex items-center gap-4 font-serif text-lg text-garden-cream">
+            <span className="w-20 shrink-0"><Poncho walking /></span>
+            {status === "submitted" && <Shimmer className="font-serif italic" duration={1.4}>
+              Poncho is checking the details…
+            </Shimmer>}
+          </div>
         )}
 
         {hasAsked && (
@@ -252,7 +258,7 @@ export function FAQChat() {
           >
             {error && (
               <div className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-garden-terracotta/10 px-3 py-2 font-serif text-[13px] text-garden-cream">
-                <span>Something went wrong. Poncho can try that again.</span>
+                <span>Poncho couldn’t answer. Please try again.</span>
                 <button
                   className="text-garden-cream underline underline-offset-4"
                   onClick={() => {
@@ -266,6 +272,7 @@ export function FAQChat() {
               </div>
             )}
             {renderPromptInput("inline")}
+            <Assistants compact />
           </motion.div>
         )}
         <div ref={bottomRef} />
@@ -275,16 +282,16 @@ export function FAQChat() {
         {!hasAsked && (
           <motion.div
             key="faq-chat-input-floating"
-            className="pointer-events-none fixed inset-x-0 top-[44%] z-20 px-3 sm:bottom-0 sm:top-auto sm:px-6 sm:pb-[24rem]"
+            className="pointer-events-none fixed inset-x-0 top-1/2 z-20 -translate-y-1/2 px-3 sm:px-6"
             initial={{ opacity: 1, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="pointer-events-auto mx-auto w-full max-w-3xl">
+            <div className="pointer-events-auto mx-auto max-h-[calc(100svh-6rem)] w-full max-w-3xl overflow-y-auto px-1 py-4">
               {error && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-garden-terracotta/10 px-3 py-2 font-serif text-[13px] text-garden-ink">
-                  <span>Something went wrong. Poncho can try that again.</span>
+                  <span>Poncho couldn’t answer. Please try again.</span>
                   <button
                     className="text-garden-moss underline underline-offset-4"
                     onClick={() => {
@@ -298,7 +305,9 @@ export function FAQChat() {
                 </div>
               )}
 
+              <div className="mx-auto mb-5 w-24 text-garden-cream sm:w-32"><Poncho /></div>
               {renderPromptInput("floating")}
+              <Assistants compact />
 
               <div className="mt-5 flex items-center justify-between gap-3 px-2">
                 <Image

@@ -1,5 +1,6 @@
 "use client";
 
+import { rides } from "@/lib/weekend";
 import { Globe, Mail, Phone } from "lucide-react";
 import { ScrollPanelImage, ScrollStackPanels } from "@/components/scroll-stage";
 import { BelmondCarousel } from "./belmond-carousel";
@@ -64,6 +65,13 @@ type TransportService = {
 };
 
 const TRANSPORT_SERVICES: TransportService[] = [
+  ...rides.map(({ name, chat, call, number, description }): TransportService => ({
+    name: name + " · " + description,
+    contacts: [
+      { type: "whatsapp", label: number, href: chat },
+      { type: "phone", label: "Call", href: call },
+    ],
+  })),
   {
     name: "SMA Shuttles",
     contacts: [
@@ -96,26 +104,6 @@ const TRANSPORT_SERVICES: TransportService[] = [
         type: "website",
         label: "enlacesturisticosintegrados.com",
         href: "https://enlacesturisticosintegrados.com/",
-      },
-    ],
-  },
-  {
-    name: "Bajio Go",
-    contacts: [
-      {
-        type: "whatsapp",
-        label: "+52 415 185 8665",
-        href: "https://wa.me/524151858665",
-      },
-      {
-        type: "phone",
-        label: "USA +1 202 609 9905",
-        href: "tel:+12026099905",
-      },
-      {
-        type: "email",
-        label: "bajiogoshuttle@gmail.com",
-        href: "mailto:bajiogoshuttle@gmail.com",
       },
     ],
   },
@@ -300,9 +288,7 @@ function TransportationPanel() {
                 </h3>
               </header>
               <p className="font-inter text-[13px] leading-relaxed text-[#f5e9c8]/85 sm:text-sm">
-                A shuttle will run between a central pickup spot in town and
-                Luna Escondida on Saturday evening, with returns from 11 pm to 2
-                am. More details to come.
+                Saturday shuttles to Luna Escondida are planned. Check <a href="/updates" className="underline">weekend updates</a> for pickup and return details closer to the date.
               </p>
             </div>
           </div>
@@ -317,7 +303,7 @@ function TransportationPanel() {
             <p className="font-inter text-[13px] leading-relaxed text-[#f5e9c8]/85 sm:text-sm">
               Pre-book a car for arrival.
               <br />
-              Four services recommended by our planner:
+              Call or WhatsApp BajioGo or SMA Ride. <a className="underline" href="/updates#travel">Share flight &amp; hotel details</a>.
             </p>
 
             <ul className="mt-4">
@@ -338,31 +324,20 @@ function TransportationPanel() {
                       const external =
                         contact.type === "website" ||
                         contact.type === "whatsapp";
-                      const isLink = contact.type !== "phone";
                       return (
                         <li key={contact.label}>
-                          {isLink ? (
-                            <a
-                              href={contact.href}
-                              target={external ? "_blank" : undefined}
-                              rel={external ? "noopener noreferrer" : undefined}
-                              className="group flex items-center gap-2 font-inter text-[12px] tracking-wide text-[#f5e9c8]/80 transition-colors duration-150 hover:text-[#d2cf53]"
-                            >
-                              <ContactIcon
-                                type={contact.type}
-                                className="h-3.5 w-3.5 shrink-0 transition-colors duration-150"
-                              />
-                              <span>{contact.label}</span>
-                            </a>
-                          ) : (
-                            <div className="flex items-center gap-2 font-inter text-[12px] tracking-wide text-[#f5e9c8]/80">
-                              <ContactIcon
-                                type={contact.type}
-                                className="h-3.5 w-3.5 shrink-0 text-[#f5e9c8]/70"
-                              />
-                              <span>{contact.label}</span>
-                            </div>
-                          )}
+                          <a
+                            href={contact.href}
+                            target={external ? "_blank" : undefined}
+                            rel={external ? "noopener noreferrer" : undefined}
+                            className="group flex items-center gap-2 font-inter text-[12px] tracking-wide text-[#f5e9c8]/80 transition-colors duration-150 hover:text-[#d2cf53]"
+                          >
+                            <ContactIcon
+                              type={contact.type}
+                              className="h-3.5 w-3.5 shrink-0 transition-colors duration-150"
+                            />
+                            <span>{contact.label}</span>
+                          </a>
                         </li>
                       );
                     })}

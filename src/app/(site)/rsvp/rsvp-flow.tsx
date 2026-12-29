@@ -728,7 +728,7 @@ function EventCheckboxes({
           selected={guest.attendingFriday}
           onClick={() => onFridayChange(!guest.attendingFriday)}
           title="Friday welcome party"
-          detail="Feb 26, starting at 2 PM"
+          detail="Feb 26 · Optional pool at noon, parade at 5 PM"
         />
         <ChecklistChoice
           selected={guest.attendingSaturday}

@@ -88,6 +88,7 @@ export default async function AdminPage() {
       <div className="max-w-5xl w-full space-y-8">
         <div className="flex items-baseline justify-between gap-4">
           <h1 className="font-serif text-3xl font-light">Admin</h1>
+          <Link href="/admin/travel" className="text-sm underline">Travel plans</Link>
           <Link
             href="/admin/addresses"
             className="text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground transition-colors"

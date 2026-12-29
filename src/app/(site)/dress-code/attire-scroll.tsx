@@ -30,9 +30,9 @@ const LOOKS: Look[] = [
   },
   {
     day: "Friday Evening",
-    title: "Blanc Soiree",
+    title: "White Party",
     subtitle: "Parade and Rooftop",
-    body: "Footwear suitable for walking the parade on cobblestone, and a light jacket or wrap for the rooftop after sunset as the temperature drops substantially in the evenings.",
+    body: "Wear white for the parade and rooftop. Choose flats or sturdy shoes for cobblestones and bring a wrap for sunset.",
     image: "/images/White Party Attire.png",
     alt: "White party attire inspiration",
     bgClass: "bg-[#f5e9c8]",

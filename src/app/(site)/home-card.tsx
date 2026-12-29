@@ -98,10 +98,10 @@ export function HomeCard() {
           </div>
 
           <Link
-            href="/rsvp"
-            className="inline-block bg-[#898834] px-10 py-3 font-edict text-sm font-medium uppercase tracking-[0.28em] text-[#f2e4bc] transition-colors hover:bg-[#514f22] sm:mt-8"
+            href="/updates"
+            className="inline-block bg-[#514f22] px-4 py-3 font-edict text-sm font-medium uppercase tracking-[0.12em] text-[#f2e4bc] transition-colors hover:bg-[#514f22] sm:mt-8"
           >
-            RSVP
+            WhatsApp &amp; updates
           </Link>
         </div>
       </motion.div>

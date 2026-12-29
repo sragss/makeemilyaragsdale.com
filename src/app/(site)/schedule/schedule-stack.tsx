@@ -1,5 +1,6 @@
 "use client";
 
+import { weekend } from "@/lib/weekend";
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import {
@@ -58,45 +59,11 @@ function ColumnTimeline({
   );
 }
 
-const FRIDAY_ITEMS: Item[] = [
-  {
-    time: "2 PM",
-    title: "Pool",
-    detail: (
-      <>
-        Drinks, music and sunshine
-        <br />
-        to kick off the weekend.
-      </>
-    ),
-  },
-  {
-    time: "5:30 PM",
-    title: "Callejoneada",
-    detail: (
-      <>
-        A traditional Mexican parade
-        <br />
-        with Mariachi and Mezcal.
-      </>
-    ),
-  },
-  {
-    time: "6:30 PM",
-    title: "Rooftop",
-    detail: (
-      <>
-        Sunset, small plates and
-        <br />
-        spirits to close out the night.
-      </>
-    ),
-  },
-];
+const FRIDAY_ITEMS = weekend.slice(0, 3);
 
 const SATURDAY_ITEMS: Item[] = [
   {
-    time: "4:30 PM",
+    time: weekend[3].time,
     title: "Ceremony",
     detail: (
       <>
@@ -108,14 +75,14 @@ const SATURDAY_ITEMS: Item[] = [
     ),
   },
   {
-    time: "7 PM",
+    time: weekend[4].time,
     title: "Reception",
     detail:
       "Dinner and dancing at Salón Luna, with toasts, first dances, and the evening unfolding in earnest.",
     detailClassName: "text-balance sm:text-wrap",
   },
   {
-    time: "11 PM",
+    time: weekend[5].time,
     title: "After Hours",
     detail: (
       <>
