@@ -1,7 +1,7 @@
 import { FAQChat } from "./faq-chat";
 
 export const metadata = {
-  title: "Emily & Sam — Ask Poncho",
+  title: "Emily & Sam — FAQ",
 };
 
 export default function FAQ() {

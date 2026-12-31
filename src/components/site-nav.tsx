@@ -15,12 +15,12 @@ interface Tab {
 }
 
 const TABS: Tab[] = [
-  { href: "/updates", label: "Updates" },
+  { href: "/", label: "Home" },
   { href: "/schedule", label: "Schedule" },
   { href: "/travel", label: "Travel & Stay" },
   { href: "/dress-code", label: "Attire" },
   { href: "/explore", label: "Explore" },
-  { href: "/faq", label: "Poncho" },
+  { href: "/faq", label: "FAQ" },
   {
     href: "https://www.zola.com/registry/emilyandsamuelfebruary27",
     label: "Registry",
