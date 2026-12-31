@@ -2,6 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import {
   convertToModelMessages,
   streamText,
+  smoothStream,
   safeValidateUIMessages,
 } from "ai";
 import { WEDDING_CONCIERGE_SYSTEM_PROMPT } from "@/lib/wedding-concierge-prompt";
@@ -78,6 +79,7 @@ export async function POST(req: Request) {
     system: getSystemPrompt(),
     messages,
     abortSignal: req.signal,
+    experimental_transform: smoothStream({ chunking: "word", delayInMs: 18 }),
     maxOutputTokens: 4096,
     temperature: 0.4,
     tools: {

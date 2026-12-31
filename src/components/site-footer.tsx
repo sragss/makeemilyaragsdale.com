@@ -32,7 +32,7 @@ function themeForPathname(pathname: string): FooterTheme {
 export function SiteFooter() {
   const pathname = usePathname();
 
-  if (pathname === "/") {
+  if (pathname === "/" || pathname === "/faq") {
     return null;
   }
 

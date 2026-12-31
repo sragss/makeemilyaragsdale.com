@@ -2,9 +2,19 @@
 
 import { useEffect, useRef } from "react";
 
+type Mule = HTMLElement & { walk(): void; nod(): void; stop(): void };
+
 // Original vector choreography from the December 2 Poncho animation project.
 export function Poncho({ walking = false }: { walking?: boolean }) {
   const host = useRef<HTMLSpanElement>(null);
+  const player = useRef<Mule | null>(null);
+  const moving = useRef(walking);
+  useEffect(() => {
+    moving.current = walking;
+    if (walking) player.current?.walk();
+    else player.current?.stop();
+  }, [walking]);
+
   useEffect(() => {
     const slot = host.current!;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
@@ -13,6 +23,7 @@ export function Poncho({ walking = false }: { walking?: boolean }) {
     function reset() {
       version++;
       window.clearTimeout(timer);
+      player.current = null;
       slot.replaceChildren();
     }
     async function start() {
@@ -25,19 +36,18 @@ export function Poncho({ walking = false }: { walking?: boolean }) {
       ]);
       if (version !== current) return;
       definePonchoMotion(poses);
-      const mule = document.createElement("poncho-motion") as HTMLElement & {
-        walk(): void;
-        nod(): void;
-        stop(): void;
-      };
+      const mule = document.createElement("poncho-motion") as Mule;
+      player.current = mule;
       mule.style.width = "100%";
       slot.append(mule);
-      if (walking) {
+      if (moving.current) {
         mule.walk();
         return;
       }
       mule.nod();
-      timer = window.setTimeout(() => mule.stop(), 3200);
+      timer = window.setTimeout(() => {
+        if (!moving.current) mule.stop();
+      }, 3200);
     }
     const play = () => {
       void start().catch(reset);
@@ -48,7 +58,7 @@ export function Poncho({ walking = false }: { walking?: boolean }) {
       reset();
       preference.removeEventListener("change", play);
     };
-  }, [walking]);
+  }, []);
   return (
     <span
       aria-hidden="true"

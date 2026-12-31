@@ -1,12 +1,12 @@
 "use client";
 
-import { FileDown } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { guestContext, handoff } from "@/lib/guest-context";
 
 const query = encodeURIComponent(handoff);
@@ -19,35 +19,57 @@ const services = [
     href: "https://gemini.google.com/app?prompt=" + query,
   },
   { label: "Claude", mark: "claude", href: "https://claude.ai/new?q=" + query },
-  { label: "Download SKILL.md", mark: null, href: "/SKILL.md" },
 ];
 
+const tip =
+  "bg-garden-moss font-edict text-garden-cream [&_svg]:bg-garden-moss [&_svg]:fill-garden-moss";
 export function Assistants({ compact = false }: { compact?: boolean }) {
-  const [status, setStatus] = useState("");
-  const links = (
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copied = status === "copied";
+  const label = copied ? "Guide copied" : "Copy the full guide";
+  async function copyGuide() {
+    window.clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(guestContext);
+      setStatus("copied");
+      timer.current = window.setTimeout(() => setStatus("idle"), 1800);
+    } catch {
+      setStatus("failed");
+    }
+  }
+  const control =
+    "group relative inline-flex size-11 items-center justify-center rounded-full transition-[color,background-color,scale] duration-200 motion-safe:active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 " +
+    (compact
+      ? "text-garden-cream hover:bg-garden-moss/45 hover:text-[#e2d649] focus-visible:bg-garden-moss focus-visible:outline-garden-cream"
+      : "text-garden-moss hover:bg-garden-moss hover:text-garden-cream focus-visible:bg-garden-moss focus-visible:text-garden-cream focus-visible:outline-garden-moss");
+  const icon =
+    "absolute size-[21px] motion-safe:transition-[transform,scale,rotate,opacity] motion-safe:duration-200";
+  return (
     <div
-      role="group"
-      aria-label="Use the wedding guide"
-      className="flex items-center justify-center gap-2"
+      className={
+        compact
+          ? "relative text-garden-cream"
+          : "relative mt-4 text-garden-moss"
+      }
     >
-      {services.map(({ label, mark, href }) => (
-        <Tooltip key={label}>
-          <TooltipTrigger
-            render={
-              <a
-                href={href}
-                aria-label={mark ? "Open in " + label : label}
-                target={mark ? "_blank" : undefined}
-                rel={mark ? "noreferrer" : undefined}
-                download={mark ? undefined : "SKILL.md"}
-                className={
-                  "group inline-flex size-11 items-center justify-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 " +
-                  (compact
-                    ? "text-garden-cream hover:bg-garden-moss/45 hover:text-[#e2d649] focus-visible:bg-garden-moss focus-visible:outline-garden-cream"
-                    : "text-garden-moss hover:bg-garden-moss hover:text-garden-cream focus-visible:bg-garden-moss focus-visible:text-garden-cream focus-visible:outline-garden-moss")
-                }
-              >
-                {mark ? (
+      <div
+        role="group"
+        aria-label="Use the wedding guide"
+        className="flex items-center justify-center gap-1"
+      >
+        {services.map(({ label, mark, href }) => (
+          <Tooltip key={label}>
+            <TooltipTrigger
+              render={
+                <a
+                  href={href}
+                  className={control}
+                  aria-label={"Open in " + label}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   <span
                     aria-hidden="true"
                     className="size-6 bg-current motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:-translate-y-0.5"
@@ -58,62 +80,54 @@ export function Assistants({ compact = false }: { compact?: boolean }) {
                         ".svg) center / contain no-repeat",
                     }}
                   />
-                ) : (
-                  <FileDown aria-hidden="true" size={22} strokeWidth={1.5} />
-                )}
-              </a>
+                </a>
+              }
+            />
+            <TooltipContent className={tip}>{label}</TooltipContent>
+          </Tooltip>
+        ))}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                className={control}
+                aria-label={label}
+                onClick={copyGuide}
+              >
+                <Copy
+                  aria-hidden="true"
+                  strokeWidth={1.6}
+                  className={
+                    icon + (copied ? " scale-50 -rotate-12 opacity-0" : "")
+                  }
+                />
+                <Check
+                  aria-hidden="true"
+                  className={
+                    icon + (copied ? "" : " scale-50 rotate-12 opacity-0")
+                  }
+                />
+              </button>
             }
           />
-          <TooltipContent className="bg-garden-moss font-edict text-garden-cream [&_svg]:bg-garden-moss [&_svg]:fill-garden-moss">
-            {label}
-          </TooltipContent>
+          <TooltipContent className={tip}>{label}</TooltipContent>
         </Tooltip>
-      ))}
-    </div>
-  );
-  return (
-    <div
-      className={
-        compact
-          ? "mt-5 text-center font-edict text-sm text-garden-cream"
-          : "mt-5 text-sm"
-      }
-    >
-      {compact && links}
-      <details className="mt-3">
-        <summary className="cursor-pointer transition-opacity hover:opacity-80">
-          {compact
-            ? "Copy the full guide"
-            : "Use the guide in your own AI chat"}
-        </summary>
-        <p className="my-3">
-          If your chat opens blank or can’t read the guide, paste the full text
-          below.
-        </p>
-        {!compact && links}
-        <textarea
-          readOnly
-          aria-label="Full wedding guide"
-          className="my-3 w-full border p-2 text-left"
-          value={guestContext}
-          onFocus={(e) => e.target.select()}
-        />
-        <button
-          className="underline"
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(guestContext);
-              setStatus("Copied");
-            } catch {
-              setStatus("Select and copy the text above");
-            }
-          }}
+        <span role="status" className="sr-only">
+          {copied && "Guide copied"}
+        </span>
+      </div>
+      {status === "failed" && (
+        <a
+          role="alert"
+          className="block text-center text-sm underline"
+          href="/SKILL.md"
+          target="_blank"
+          rel="noreferrer"
         >
-          Copy guide
-        </button>{" "}
-        <span role="status">{status}</span>
-      </details>
+          Clipboard unavailable. Open the guide to copy it manually.
+        </a>
+      )}
     </div>
   );
 }

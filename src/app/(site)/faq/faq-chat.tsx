@@ -5,35 +5,19 @@ import { useFormReady } from "@/lib/use-form-ready";
 import { Assistants } from "../updates/assistants";
 import { Poncho } from "@/components/poncho";
 import Image from "next/image";
-import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowDown, ArrowUp, Square } from "lucide-react";
+import { useStickToBottom } from "use-stick-to-bottom";
+import { MessageResponse } from "@/components/ai-elements/message-response";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import {
-  Message,
-  MessageContent,
-} from "@/components/ai-elements/message";
-import {
-  PromptInput,
-  PromptInputBody,
-  PromptInputFooter,
-  PromptInputSubmit,
-  PromptInputTextarea,
-} from "@/components/ai-elements/prompt-input";
 import {
   Source,
   Sources,
   SourcesContent,
   SourcesTrigger,
 } from "@/components/ai-elements/sources";
-import { Shimmer } from "@/components/ai-elements/shimmer";
-import { cn } from "@/lib/utils";
-
-const MessageResponse = dynamic(() =>
-  import("@/components/ai-elements/message-response").then((mod) => mod.MessageResponse)
-);
-
 type SourcePart = Extract<
   UIMessage["parts"][number],
   { type: "source-url" | "source-document" }
@@ -58,7 +42,7 @@ function sourceLabel(part: SourcePart) {
 function MessageSources({ message }: { message: UIMessage }) {
   const sources = message.parts.filter(
     (part): part is SourcePart =>
-      part.type === "source-url" || part.type === "source-document"
+      part.type === "source-url" || part.type === "source-document",
   );
 
   if (sources.length === 0) {
@@ -84,7 +68,7 @@ function MessageSources({ message }: { message: UIMessage }) {
             <span key={part.sourceId} className="py-1 text-garden-cream">
               {sourceLabel(part)}
             </span>
-          )
+          ),
         )}
       </SourcesContent>
     </Sources>
@@ -97,239 +81,280 @@ export function FAQChat() {
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
-        prepareSendMessagesRequest: ({ messages, body, id, trigger, messageId }) => ({
-          body: { ...body, id, trigger, messageId, messages: messages.slice(-32) },
+        prepareSendMessagesRequest: ({
+          messages,
+          body,
+          id,
+          trigger,
+          messageId,
+        }) => ({
+          body: {
+            ...body,
+            id,
+            trigger,
+            messageId,
+            messages: messages.slice(-32),
+          },
         }),
       }),
-    []
+    [],
   );
 
-  const {
-    messages,
-    sendMessage,
-    status,
-    stop,
-    error,
-    regenerate,
-    clearError,
-  } = useChat({ transport, experimental_throttle: 50 });
+  const { messages, sendMessage, status, stop, error, regenerate, clearError } =
+    useChat({ transport, experimental_throttle: 32 });
 
   const isBusy = status === "submitted" || status === "streaming";
   const hasAsked = messages.length > 0 || isBusy;
-  const lastAssistantMessageId = messages.findLast(
-    (message) => message.role === "assistant"
-  )?.id;
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollRef, contentRef, scrollToBottom, isAtBottom } =
+    useStickToBottom({
+      initial: "instant",
+      resize: reduced ? "instant" : "smooth",
+    });
+  const [draft, setDraft] = useState("");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const mirror = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "end",
+    // Measure a separate line box so typing never collapses the focused field.
+    const field = input.current!;
+    const size = new ResizeObserver(([entry]) => {
+      field.style.height = entry.contentRect.height + 16 + "px";
     });
-  }, [messages, status]);
-
-  const ask = (text: string) => {
-    const trimmed = text.trim();
-
-    if (!trimmed || isBusy) {
-      return;
+    size.observe(mirror.current!);
+    const viewport = window.visualViewport;
+    const container = stage.current!;
+    function fitKeyboard() {
+      if (!viewport || viewport.scale !== 1) return;
+      const keyboard = window.innerHeight - viewport.height > 100;
+      if (keyboard)
+        container.style.setProperty("--screen", viewport.height + "px");
+      else container.style.removeProperty("--screen");
+      container.toggleAttribute("data-keyboard", keyboard);
     }
+    fitKeyboard();
+    viewport?.addEventListener("resize", fitKeyboard);
+    return () => {
+      viewport?.removeEventListener("resize", fitKeyboard);
+      size.disconnect();
+    };
+  }, []);
 
+  const last = messages.at(-1);
+  const thinking =
+    isBusy &&
+    (last?.role !== "assistant" ||
+      !last.parts.some((p) => p.type === "text" && p.text.trim()));
+
+  function ask() {
+    const text = draft.trim();
+    if (!ready || !text || isBusy) return;
     clearError();
-    void sendMessage({ text: trimmed });
-  };
-
-  const renderPromptInput = (variant: "floating" | "inline") => (
-    <PromptInput
-      method="post"
-      className={cn(
-        "overflow-hidden rounded-2xl border border-garden-moss/18 bg-[#3f3e19]/30 shadow-[0_24px_70px_rgba(28,17,9,0.16),0_2px_12px_rgba(28,17,9,0.06)] [&_[data-slot=input-group]]:flex-col [&_[data-slot=input-group]]:items-stretch [&_[data-slot=input-group]]:border-0 [&_[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group]]:shadow-none",
-        variant === "floating"
-          ? "[&_[data-slot=input-group]]:min-h-[8.75rem]"
-          : "[&_[data-slot=input-group]]:min-h-[5.5rem]"
-      )}
-      onSubmit={({ text }) => ask(text)}
-    >
-      <PromptInputBody>
-        <PromptInputTextarea
-          className={cn(
-            "font-serif leading-relaxed text-garden-cream placeholder:text-garden-cream/70",
-            variant === "floating"
-              ? "min-h-20 px-6 pt-6 text-[22px] md:text-[22px]"
-              : "min-h-14 px-5 pt-4 text-[18px] md:text-[18px]"
-          )}
-          aria-label="Question for Poncho"
-          disabled={!ready || isBusy}
-          placeholder={
-            variant === "floating"
-              ? "Have a question? Ask Poncho!"
-              : "Ask another question..."
-          }
-        />
-      </PromptInputBody>
-      <PromptInputFooter
-        className={cn(
-          "justify-end pt-1",
-          variant === "floating"
-            ? "px-3 pb-3 sm:px-4 sm:pb-4"
-            : "px-2 pb-2 sm:px-3 sm:pb-3"
-        )}
-      >
-        <PromptInputSubmit
-          disabled={!ready}
-          className={cn(
-            "rounded-2xl bg-[#ada736] text-garden-cream shadow-[0_10px_22px_rgba(28,17,9,0.18)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#e2d649] hover:shadow-[0_14px_28px_rgba(28,17,9,0.2)] active:translate-y-0 active:scale-95 active:bg-[#e2d649] disabled:opacity-45 [&_svg]:transition-transform hover:[&_svg]:-translate-y-0.5",
-            variant === "floating" ? "size-12" : "size-10"
-          )}
-          onStop={stop}
-          status={status}
-        />
-      </PromptInputFooter>
-    </PromptInput>
-  );
+    setDraft("");
+    void sendMessage({ text });
+    if (hasAsked)
+      void scrollToBottom({ animation: reduced ? "instant" : "smooth" });
+  }
 
   return (
     <section
-      className="faq-cave-wall relative min-h-[calc(100svh-8rem)]"
       data-route="faq-chat"
-      data-asked={hasAsked ? "true" : "false"}
+      data-asked={hasAsked}
+      className="faq-cave-wall text-garden-cream"
     >
       <div
-        aria-live="polite"
-        className={cn(
-          "relative z-10 mx-auto flex min-h-[calc(100svh-8rem)] w-full max-w-3xl flex-col gap-6 px-4 pt-6 sm:px-6 sm:pt-8",
-          hasAsked ? "pb-16 sm:pb-20" : "pb-[30rem] sm:pb-[32rem]"
-        )}
-        role="log"
+        ref={stage}
+        className="poncho-stage mx-auto w-full max-w-3xl px-3 sm:px-6"
       >
-        {messages.map((message) => (
-          <Message
-            key={message.id}
-            from={message.role}
-            className={cn(
-              "max-w-[92%]",
-              message.role === "assistant" && "max-w-full"
-            )}
+        <div aria-hidden="true" className="poncho-space" />
+        <div className="poncho-host mx-auto shrink-0">
+          <Poncho walking={isBusy} />
+        </div>
+        <div className="poncho-thread relative min-h-0" inert={!hasAsked}>
+          <div
+            ref={scrollRef}
+            role="log"
+            aria-label="Conversation with Poncho"
+            aria-live="polite"
+            aria-busy={isBusy}
+            tabIndex={0}
+            data-lenis-prevent
+            className="h-full overflow-y-auto overscroll-contain rounded-lg px-2 outline-none focus-visible:ring-1 focus-visible:ring-garden-cream/60 [overflow-anchor:none]"
           >
-            <MessageContent
-              className={cn(
-                "font-serif text-[18px] leading-relaxed",
-                "group-[.is-user]:rounded-none group-[.is-user]:bg-transparent group-[.is-user]:px-0 group-[.is-user]:py-0 group-[.is-user]:text-garden-cream",
-                "group-[.is-assistant]:w-full group-[.is-assistant]:text-garden-cream"
-              )}
+            <div
+              ref={contentRef}
+              className="relative flex flex-col gap-5 py-4 font-serif text-[20px] font-medium leading-[1.5] text-[#fff5d8] sm:text-[21px] [overflow-wrap:anywhere]"
             >
-              {message.parts.map((part, index) =>
-                part.type === "text" ? (
-                  <MessageResponse
-                    animated={message.role === "assistant"}
-                    caret="block"
-                    isAnimating={
-                      status === "streaming" &&
-                      message.id === lastAssistantMessageId
-                    }
-                    key={`${message.id}-${index}`}
-                    className="max-w-none font-serif text-[18px] leading-relaxed text-garden-cream [&_*]:font-serif [&_a]:text-garden-cream [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-garden-cream/80 [&_li]:leading-relaxed [&_ol]:my-3 [&_p]:leading-relaxed [&_strong]:text-garden-cream [&_ul]:my-3"
+              {messages.map((message) =>
+                message.role === "user" ? (
+                  <p
+                    key={message.id}
+                    className="poncho-bubble ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#3f3e19]/30 px-4 py-2"
                   >
-                    {part.text}
-                  </MessageResponse>
-                ) : null
+                    {message.parts
+                      .map((p) => (p.type === "text" ? p.text : ""))
+                      .join("")}
+                  </p>
+                ) : (
+                  <div key={message.id} className="poncho-answer empty:hidden">
+                    {message.parts.map((part, i) =>
+                      part.type === "text" && part.text ? (
+                        <MessageResponse
+                          key={i}
+                          animated={
+                            reduced
+                              ? false
+                              : {
+                                  animation: "fadeIn",
+                                  duration: 140,
+                                  sep: "word",
+                                }
+                          }
+                          isAnimating={
+                            status === "streaming" && last?.id === message.id
+                          }
+                          className="h-auto max-w-none text-inherit [&_a]:underline [&_a]:underline-offset-4 [&_a:hover]:text-[#e2d649] [&_ol]:my-3 [&_ul]:my-3"
+                        >
+                          {part.text}
+                        </MessageResponse>
+                      ) : null,
+                    )}
+                    <MessageSources message={message} />
+                  </div>
+                ),
               )}
-              <MessageSources message={message} />
-            </MessageContent>
-          </Message>
-        ))}
-
-        {isBusy && (
-          <div key="working" className="flex items-center gap-4 font-serif text-lg text-garden-cream">
-            <span className="w-20 shrink-0"><Poncho walking /></span>
-            {status === "submitted" && <Shimmer className="font-serif italic" duration={1.4}>
-              Poncho is checking the details…
-            </Shimmer>}
-          </div>
-        )}
-
-        {hasAsked && (
-          <motion.div
-            key="faq-chat-input-inline"
-            className="mt-4"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          >
-            {error && (
-              <div className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-garden-terracotta/10 px-3 py-2 font-serif text-[13px] text-garden-cream">
-                <span>Poncho couldn’t answer. Please try again.</span>
-                <button
-                  className="text-garden-cream underline underline-offset-4"
-                  onClick={() => {
-                    clearError();
-                    void regenerate();
-                  }}
-                  type="button"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-            {renderPromptInput("inline")}
-            <Assistants compact />
-          </motion.div>
-        )}
-        <div ref={bottomRef} />
-      </div>
-
-      <AnimatePresence>
-        {!hasAsked && (
-          <motion.div
-            key="faq-chat-input-floating"
-            className="pointer-events-none fixed inset-x-0 top-1/2 z-20 -translate-y-1/2 px-3 sm:px-6"
-            initial={{ opacity: 1, y: 0 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 24 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="pointer-events-auto mx-auto max-h-[calc(100svh-6rem)] w-full max-w-3xl overflow-y-auto px-1 py-4">
+              <AnimatePresence mode="popLayout">
+                {thinking && (
+                  <motion.p
+                    key="thinking"
+                    className="poncho-thinking italic"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: reduced ? 0 : 0.14 }}
+                  >
+                    Poncho is checking the details…
+                  </motion.p>
+                )}
+              </AnimatePresence>
               {error && (
-                <div className="mb-3 flex items-center justify-between gap-3 rounded-sm bg-garden-terracotta/10 px-3 py-2 font-serif text-[13px] text-garden-ink">
-                  <span>Poncho couldn’t answer. Please try again.</span>
+                <div
+                  role="alert"
+                  className="poncho-bubble flex items-center justify-between gap-3"
+                >
+                  Poncho couldn’t answer this time.
                   <button
-                    className="text-garden-moss underline underline-offset-4"
+                    type="button"
+                    className="underline underline-offset-4 transition-colors hover:text-[#e2d649]"
                     onClick={() => {
                       clearError();
                       void regenerate();
                     }}
-                    type="button"
                   >
                     Retry
                   </button>
                 </div>
               )}
-
-              <div className="mx-auto mb-5 w-24 text-garden-cream sm:w-32"><Poncho /></div>
-              {renderPromptInput("floating")}
-              <Assistants compact />
-
-              <div className="mt-5 flex items-center justify-between gap-3 px-2">
-                <Image
-                  src="/images/poweredbymerit.svg"
-                  alt="Powered by Merit"
-                  width={114}
-                  height={14}
-                  className="h-3.5 w-auto opacity-80"
-                />
-                <a
-                  href="https://tryponcho.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-inter text-sm leading-none text-garden-cream/75 transition-colors hover:text-[#e2d649]"
-                >
-                  tryponcho.com
-                </a>
-              </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+          <button
+            disabled={isAtBottom || !hasAsked}
+            aria-hidden={isAtBottom || !hasAsked}
+            type="button"
+            aria-label="Jump to latest message"
+            onClick={() =>
+              void scrollToBottom({
+                animation: reduced ? "instant" : "smooth",
+              })
+            }
+            className="poncho-latest absolute bottom-2 left-1/2 grid size-10 -translate-x-1/2 place-items-center rounded-full bg-garden-moss text-garden-cream shadow-md hover:text-[#e2d649]"
+          >
+            <ArrowDown size={18} />
+          </button>
+        </div>
+        <div className="shrink-0 pt-3">
+          <form
+            method="post"
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask();
+            }}
+            className="poncho-form flex items-end gap-2 rounded-2xl border border-garden-moss/20 bg-[#3f3e19]/35 p-3 shadow-[0_12px_36px_rgba(28,17,9,.13)] transition-colors focus-within:border-garden-cream/60"
+          >
+            <div className="relative min-w-0 flex-1 overflow-clip font-serif text-xl leading-7">
+              <div
+                aria-hidden="true"
+                ref={mirror}
+                className="invisible absolute inset-x-2 top-0 whitespace-pre-wrap [overflow-wrap:anywhere]"
+              >
+                {draft + "\u200b"}
+              </div>
+              <textarea
+                ref={input}
+                rows={1}
+                disabled={!ready}
+                value={draft}
+                aria-label="Question for Poncho"
+                placeholder={
+                  hasAsked
+                    ? "Ask another question…"
+                    : "Have a question? Ask Poncho!"
+                }
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "Enter" ||
+                    e.shiftKey ||
+                    e.nativeEvent.isComposing
+                  )
+                    return;
+                  e.preventDefault();
+                  ask();
+                }}
+                className="poncho-question block w-full resize-none bg-transparent px-2 py-2 outline-none placeholder:text-garden-cream/85"
+                data-lenis-prevent
+                maxLength={8000}
+              />
+            </div>
+            <button
+              data-busy={isBusy}
+              type={isBusy ? "button" : "submit"}
+              aria-label={isBusy ? "Stop" : "Submit"}
+              disabled={!ready || (!isBusy && !draft.trim())}
+              onClick={(e) => {
+                if (isBusy) {
+                  e.preventDefault();
+                  void stop();
+                } else input.current?.focus({ preventScroll: true });
+              }}
+              className="poncho-send relative grid size-11 shrink-0 place-items-center rounded-xl bg-[#d2cf53] text-[#3f3e19] transition-colors hover:bg-[#e2d649] focus-visible:outline-2 focus-visible:outline-garden-cream disabled:opacity-65"
+            >
+              <Square aria-hidden="true" size={15} fill="currentColor" />
+              <ArrowUp aria-hidden="true" size={21} />
+            </button>
+          </form>
+          <div className="poncho-tools mt-2 flex items-center justify-center sm:justify-between">
+            <Image
+              src="/images/poweredbymerit.svg"
+              alt="Powered by Merit"
+              width={114}
+              height={14}
+              className="hidden w-28 opacity-75 sm:block"
+            />
+            <Assistants compact />
+            <a
+              href="https://tryponcho.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden w-28 text-right font-inter text-sm text-garden-cream/75 hover:text-[#e2d649] sm:block"
+            >
+              tryponcho.com
+            </a>
+          </div>
+        </div>
+        <div aria-hidden="true" className="poncho-space" />
+      </div>
     </section>
   );
 }
