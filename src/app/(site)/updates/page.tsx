@@ -1,3 +1,4 @@
+import { inviteUrl } from "@/lib/weekend-links";
 import { WeekendEmail, subject } from "@/components/weekend-email";
 import Link from "next/link";
 import { Poncho } from "@/components/poncho";
@@ -16,10 +17,7 @@ const heading = "font-edict text-3xl italic leading-tight";
 const section = "scroll-mt-14 border-t border-[#414222]/30 py-8";
 
 export default function Updates() {
-  const invite = process.env.WEDDING_WHATSAPP_URL?.trim();
-  const ready =
-    invite &&
-    /^https:\/\/chat\.whatsapp\.com\/[\w-]{15,40}(\?[\w=&-]+)?$/.test(invite);
+  const ready = inviteUrl(process.env.WEDDING_WHATSAPP_URL);
   return (
     <article className="flex-1 bg-[#f8edce] font-inter text-[15px] leading-relaxed text-[#38391c] [&_a.underline]:underline-offset-4">
       <div className="mx-auto max-w-3xl px-5 sm:px-10">
@@ -36,12 +34,12 @@ export default function Updates() {
           </p>
           {ready ? (
             <>
-              <a className={button} href={invite} rel="noreferrer">
+              <a className={button} href="/go/site/whatsapp" rel="noreferrer">
                 Join our WhatsApp group →
               </a>
               <p className="mt-2 text-xs">
                 Other guests may see your number. Please keep the invite within
-                our group.
+                our group. We log invite clicks and IP addresses.
               </p>
             </>
           ) : (

@@ -10,7 +10,7 @@ const body = renderToStaticMarkup(<WeekendEmail />).replace(
 const html =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
   subject.replaceAll("&", "&amp;") +
-  '</title></head><body style="margin:0;background:#888834">' +
+  '</title></head><body style="margin:0;background:#fffaf0">' +
   body +
   "</body></html>";
 writeFileSync("exports/wedding-email.html", html);

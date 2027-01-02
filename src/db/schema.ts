@@ -146,3 +146,23 @@ export const travelPlans = pgTable("travel_plans", {
   introductions: boolean("introductions").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export const weekendRecipients = pgTable("weekend_recipients", {
+  token: uuid("token").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  household: text("household").notNull(),
+});
+
+export const weekendClicks = pgTable("weekend_clicks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  token: uuid("token").references(() => weekendRecipients.token),
+  target: text("target").notNull(),
+  ip: text("ip"),
+  location: text("location").notNull(),
+  agent: text("agent").notNull(),
+  automated: boolean("automated").notNull(),
+  clickedAt: timestamp("clicked_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [
+  index("weekend_clicks_time").on(t.clickedAt),
+  index("weekend_clicks_token").on(t.token),
+]);

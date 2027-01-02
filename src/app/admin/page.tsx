@@ -86,8 +86,9 @@ export default async function AdminPage() {
   return (
     <main className="flex flex-1 flex-col items-center px-6 py-16">
       <div className="max-w-5xl w-full space-y-8">
-        <div className="flex items-baseline justify-between gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h1 className="font-serif text-3xl font-light">Admin</h1>
+          <Link href="/admin/communications" className="text-sm underline">Communications</Link>
           <Link href="/admin/travel" className="text-sm underline">Travel plans</Link>
           <Link
             href="/admin/addresses"

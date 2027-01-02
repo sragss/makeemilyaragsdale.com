@@ -1,209 +1,102 @@
-/* eslint-disable @next/next/no-img-element -- Email clients need ordinary hosted PNGs. */
-import React, { type CSSProperties } from "react";
-import { fridayBoard, saturdayBoard, site, rides } from "../lib/weekend";
+import React from "react";
+import { emailLink } from "../lib/weekend-links";
+import { site, rides } from "../lib/weekend";
 
-export const subject = "See you in San Miguel · Emily & Sam’s wedding weekend";
-const guide = site + "/updates";
-const cream = "#f2e4bc";
-const moss = "#514f22";
-const olive = "#888834";
-const ink = "#3f3e19";
-const serif = "Georgia, 'Times New Roman', serif";
-const link = {
-  color: moss,
-  textDecoration: "underline",
-  textUnderlineOffset: 3,
-};
-const label: CSSProperties = {
-  margin: "0 0 9px",
-  textTransform: "uppercase",
-  letterSpacing: "2px",
-  fontSize: 12,
-  lineHeight: "18px",
-  color: moss,
-};
-const paragraph = { margin: "10px 0 0" };
-const section = {
-  borderTop: "1px solid #b7aa72",
-  marginTop: 24,
-  paddingTop: 22,
-};
-const title = {
-  fontSize: 27,
-  lineHeight: "32px",
-  fontStyle: "italic",
-  margin: 0,
+export const subject = "A few details for our weekend in San Miguel";
+const link = { color: "#514f22", textDecoration: "underline" };
+const heading = {
+  display: "block",
+  margin: "24px 0 6px",
+  fontFamily: "Georgia, 'Times New Roman', serif",
+  color: "#5b5b25",
+  fontSize: 20,
+  lineHeight: "27px",
   fontWeight: 400,
+  fontStyle: "italic",
 };
-const center: CSSProperties = { textAlign: "center" };
-export function WeekendEmail() {
+const paragraph = { margin: "0 0 16px" };
+
+export function WeekendEmail({ token }: { token?: string }) {
   return (
     <div
       style={{
-        backgroundColor: olive,
-        padding: "18px 10px",
-        fontFamily: serif,
+        backgroundColor: "#fffaf0",
+        color: "#362f28",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        fontSize: 16,
+        lineHeight: "25px",
+        maxWidth: 600,
+        margin: "0 auto",
+        padding: "28px 6%",
+        textAlign: "left",
       }}
     >
-      <table
-        role="presentation"
-        width="100%"
-        cellPadding="0"
-        cellSpacing="0"
-        style={{
-          maxWidth: 600,
-          margin: "0 auto",
-          backgroundColor: cream,
-          color: ink,
-        }}
-      >
-        <tbody>
-          <tr>
-            <td style={{ padding: 9 }}>
-              <div
-                style={{
-                  border: "1px solid #a59a62",
-                  padding: "28px 6%",
-                  fontSize: 17,
-                  lineHeight: "26px",
-                  fontFamily: serif,
-                }}
-              >
-                <div style={center}>
-                  <img
-                    alt=""
-                    width="38"
-                    src={site + "/images/sandelogo.png"}
-                    style={{ display: "block", margin: "0 auto 18px" }}
-                  />
-                  <p style={label}>February 26–27, 2027</p>
-                  <img
-                    alt="Sam & Emily"
-                    width="420"
-                    src={site + "/images/samandemilylogo.png"}
-                    style={{
-                      display: "block",
-                      width: "94%",
-                      maxWidth: 420,
-                      height: "auto",
-                      margin: "15px auto",
-                      fontSize: 32,
-                    }}
-                  />
-                  <p style={{ ...title, fontSize: 21 }}>
-                    San Miguel de Allende, Mexico
-                  </p>
-                  <p style={{ margin: "20px auto 16px", maxWidth: 420 }}>
-                    We’re so excited to see you! We know it’s a big trip, and it
-                    means the world to us that you’re making it.
-                  </p>
-                  <a
-                    href={guide}
-                    style={{
-                      display: "inline-block",
-                      padding: "14px 21px",
-                      color: cream,
-                      backgroundColor: moss,
-                      fontSize: 14,
-                      lineHeight: "20px",
-                      textDecoration: "none",
-                      letterSpacing: "1.6px",
-                      textTransform: "uppercase",
-                      borderBottom: "3px solid #c4bd3d",
-                    }}
-                  >
-                    Join our WhatsApp
-                  </a>
-                  <p
-                    style={{
-                      margin: "12px auto 0",
-                      maxWidth: 395,
-                      fontSize: 15,
-                      lineHeight: "21px",
-                    }}
-                  >
-                    We’ll post shuttle pickups and last-minute changes there.
-                    You can always check the{" "}
-                    <a href={guide} style={link}>
-                      weekend guide
-                    </a>
-                    , too.
-                  </p>
-                </div>
-                <div style={section}>
-                  <p style={label}>Friday · February 26</p>
-                  <h2 style={title}>The welcome party</h2>
-                  <p style={paragraph}>
-                    <strong>Noon–3 PM</strong> · Bring your finest trunks! We’ll
-                    have music and Aperol spritzes at the Belmond pool. We’d
-                    love to see you, but feel free to explore town instead.
-                  </p>
-                  <p style={paragraph}>
-                    <strong>5 PM</strong> · Meet us at the Belmond in{" "}
-                    <a href={fridayBoard} style={link}>
-                      all white
-                    </a>{" "}
-                    for the parade. Wear shoes you can walk in on cobblestones.
-                    At <strong>6 PM</strong> we’ll head to the rooftop for
-                    drinks and small plates through sunset. Bring a wrap!
-                  </p>
-                </div>
-                <div style={section}>
-                  <p style={label}>Saturday · February 27</p>
-                  <h2 style={title}>The wedding</h2>
-                  <p style={paragraph}>
-                    <strong>4:30 PM</strong> · Our ceremony begins at Luna
-                    Escondida. Dinner and dancing at 7, after-party at 11. All
-                    times are local.
-                  </p>
-                  <p style={paragraph}>
-                    <a style={link} href={saturdayBoard}>
-                      Enchanted Garden attire
-                    </a>{" "}
-                    · Flats or block heels work well on the garden paths.
-                  </p>
-                </div>
-                <div style={section}>
-                  <p style={label}>Getting to San Miguel</p>
-                  <p style={paragraph}>
-                    Call or WhatsApp{" "}
-                    <a style={link} href={rides[0].chat}>
-                      BajioGo {rides[0].number}
-                    </a>{" "}
-                    for a shared shuttle or private car, or{" "}
-                    <a style={link} href={rides[1].chat}>
-                      SMA Ride {rides[1].number}
-                    </a>
-                    .
-                  </p>
-                  <p style={paragraph}>
-                    Once you’ve booked,{" "}
-                    <a style={link} href={guide + "#travel"}>
-                      share your flights and hotel privately
-                    </a>{" "}
-                    so we can connect guests traveling together.
-                  </p>
-                </div>
-                <div style={{ ...section, ...center }}>
-                  <p style={{ margin: 0 }}>
-                    Questions?{" "}
-                    <a style={link} href={site + "/faq"}>
-                      Ask Poncho
-                    </a>
-                    , our wedding mule.
-                  </p>
-                  <p style={{ ...title, fontSize: 22, marginTop: 20 }}>
-                    Bring your dancing shoes!
-                  </p>
-                  <p style={{ ...label, margin: "10px 0 0" }}>
-                    Emily &amp; Sam
-                  </p>
-                </div>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Hosted image for email clients. */}
+      <img
+        src={site + "/images/sandelogo.png"}
+        width="36"
+        alt=""
+        style={{ display: "block", margin: "0 auto 24px" }}
+      />
+      <p style={paragraph}>Hi everyone!</p>
+      <p style={paragraph}>
+        We can’t wait to see you in San Miguel in February! We know it’s a big
+        trip, and it means the world to us that you’re making it.
+      </p>
+      <p style={paragraph}>
+        Please <a href={emailLink("whatsapp", token)} style={link}>join our WhatsApp group</a> before
+        you head down. We’ll share shuttle pickup details and any other live
+        updates throughout the weekend.
+      </p>
+      <p style={paragraph}>
+        <strong style={heading}>Friday, Feb 26 · Welcome party</strong>
+        We’ll be by the Belmond pool from <strong>noon to 3 PM</strong> with
+        music and Aperol spritzes. We’d love to see you there, but feel free
+        to spend the afternoon exploring town.
+      </p>
+      <p style={paragraph}>
+        Meet us at the Belmond at <strong>5 PM</strong> for the parade to
+        officially kick off the weekend. Please{" "}
+        <a href={emailLink("friday", token)} style={link}>wear white</a> and shoes you can
+        walk in on cobblestones. Afterwards, we’ll head up to the rooftop for
+        sunset drinks and small plates. We recommend bringing a wrap or light
+        jacket as the temperature drops in the evening!
+      </p>
+      <p style={paragraph}>
+        <strong style={heading}>Saturday, Feb 27 · Wedding</strong>
+        Our ceremony starts at <strong>4:30 PM</strong> at Luna Escondida.
+        We will have shuttles from town to the venue. More details to follow.
+      </p>
+      <p style={paragraph}>
+        If you’re still sorting out what to wear, here’s our{" "}
+        <a href={emailLink("saturday", token)} style={link}>Enchanted Garden attire board</a>{" "}
+        for a little inspiration.
+      </p>
+      <p style={paragraph}>
+        <strong style={heading}>Getting to San Miguel</strong>
+        To arrange transportation upon arrival, we recommend sending a message
+        on WhatsApp to{" "}
+        <a href={emailLink("bajio", token)} style={link}>BajioGo {rides[0].number}</a>{" "}
+        or <a href={emailLink("sma", token)} style={link}>SMA Ride {rides[1].number}</a>.
+        Both offer shared shuttles and private car service from León, Mexico
+        City and Querétaro to San Miguel.
+      </p>
+      <p style={paragraph}>
+        Once you’ve booked, please{" "}
+        <a href={emailLink("travel", token)} style={link}>share your flights and hotel
+        with us privately</a> so we can connect you with other guests arriving
+        around the same time.
+      </p>
+      <p style={paragraph}>
+        For anything else, check the <a href={emailLink("guide", token)} style={link}>weekend guide</a>{" "}
+        or <a href={emailLink("poncho", token)} style={link}>ask Poncho</a>, our wedding mule.
+      </p>
+      <p style={paragraph}>Hope you’re getting your dance moves warmed up 💃🪩🕺</p>
+      <p style={{ ...heading, margin: 0 }}>Love,<br />Emily &amp; Sam</p>
+      {token && <p style={{ marginTop: 18, fontSize: 13, lineHeight: "19px" }}>
+        To help us follow up, we record which links in your email are used,
+        along with the time, IP address, approximate location and browser.
+      </p>}
     </div>
   );
 }
